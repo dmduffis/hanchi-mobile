@@ -20,6 +20,8 @@ import {
   type FavoriteType,
 } from "../api/collections";
 import { IconCheck, IconX } from "../icons";
+import { IconButton } from "./IconButton";
+import { toUserFacingError } from "../lib/userFacingError";
 import { colors, radii, typography } from "../theme";
 
 type SaveToCollectionSheetProps = {
@@ -60,7 +62,7 @@ export function SaveToCollectionSheet({
       setCollections(list);
       setSelected(membership.collectionIds);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not load collections");
+      setError(toUserFacingError(e, "Could not load collections"));
       setCollections([]);
     } finally {
       setLoading(false);
@@ -90,7 +92,7 @@ export function SaveToCollectionSheet({
       onSaved?.(result.saved, result.collectionIds);
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not save");
+      setError(toUserFacingError(e, "Could not save"));
     } finally {
       setSaving(false);
     }
@@ -113,7 +115,7 @@ export function SaveToCollectionSheet({
       setCreating(false);
       setNewName("");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not create");
+      setError(toUserFacingError(e, "Could not create"));
     } finally {
       setSaving(false);
     }
@@ -123,7 +125,7 @@ export function SaveToCollectionSheet({
     <Modal
       visible={visible}
       animationType="slide"
-      presentationStyle="pageSheet"
+      presentationStyle="fullScreen"
       onRequestClose={onClose}
     >
       <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
@@ -132,9 +134,9 @@ export function SaveToCollectionSheet({
           <Text style={styles.title}>
             {creating ? "New collection" : "Save to collection"}
           </Text>
-          <Pressable onPress={onClose} hitSlop={8} accessibilityLabel="Close">
+          <IconButton onPress={onClose} accessibilityLabel="Close">
             <IconX size={22} color={colors.ink} />
-          </Pressable>
+          </IconButton>
         </View>
 
         {creating ? (

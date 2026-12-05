@@ -5,6 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { updateMe, type UserIntent } from "../api/users";
 import { CultureMultiSelect, PrimaryButton } from "../components";
 import { INTENT_OPTIONS } from "../data/userPrefs";
+import { toUserFacingError } from "../lib/userFacingError";
 import { resolveMapRegion } from "../lib/userLocation";
 import { colors, radii, typography } from "../theme";
 
@@ -49,7 +50,7 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
       }
       await onComplete();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn’t save preferences");
+      setError(toUserFacingError(e, "Couldn’t save preferences"));
     } finally {
       setSaving(false);
     }

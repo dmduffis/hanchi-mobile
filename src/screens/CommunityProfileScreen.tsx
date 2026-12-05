@@ -25,18 +25,20 @@ import {
   EnclaveDetailMap,
   FavoriteHeart,
   FavoriteThumb,
+  IconButton,
   ListRow,
   PassportStampButton,
   PriceRatingRow,
   SkeletonDetail,
 } from "../components";
-import { getInsidersForCommunity } from "../data/mockCommunities";
 import {
   primaryEthnicityCountryCode,
   primaryEthnicityEmoji,
 } from "../data/ethnicityFlags";
+import { getInsidersForCommunity } from "../data/mockCommunities";
 import { IconArrowLeft, IconArrowsMaximize } from "../icons";
 import { displayDescription, displayNeighborhood } from "../lib/communityCopy";
+import { toUserFacingError } from "../lib/userFacingError";
 import type { RootStackParamList } from "../navigation/types";
 import { colors, radii, typography } from "../theme";
 import type { CommunityProfileTab } from "../types";
@@ -81,7 +83,7 @@ export function CommunityProfileScreen() {
         setDishes(communityDishes);
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Failed to load");
+          setError(toUserFacingError(err, "Failed to load"));
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -165,15 +167,14 @@ export function CommunityProfileScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <View style={styles.nav}>
-        <Pressable
+        <IconButton
           onPress={() => navigation.goBack()}
-          hitSlop={12}
-          style={styles.backBtn}
-          accessibilityRole="button"
           accessibilityLabel="Go back"
+          style={styles.backBtn}
+          hitSlop={12}
         >
           <IconArrowLeft size={24} color={colors.ink} />
-        </Pressable>
+        </IconButton>
         <View style={styles.navActions}>
           <FavoriteHeart type="community" targetId={community.id} size={20} />
           <PassportStampButton communityId={community.id} size={20} compact />

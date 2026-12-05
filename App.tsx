@@ -1,9 +1,8 @@
 import {
-  Poppins_400Regular,
-  Poppins_500Medium,
-  Poppins_600SemiBold,
-  Poppins_700Bold,
-} from "@expo-google-fonts/poppins";
+  PlusJakartaSans_400Regular,
+  PlusJakartaSans_500Medium,
+  PlusJakartaSans_700Bold,
+} from "@expo-google-fonts/plus-jakarta-sans";
 import {
   DefaultTheme,
   NavigationContainer,
@@ -15,13 +14,6 @@ import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import Animated, {
-  Easing,
-  runOnJS,
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-} from "react-native-reanimated";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { AuthProvider, useAuth } from "./src/auth/AuthContext";
@@ -29,11 +21,10 @@ import { AppLoadingScreen } from "./src/components/AppLoadingScreen";
 import { RootNavigator } from "./src/navigation/RootNavigator";
 import { colors } from "./src/theme";
 
-/** Cream auth field — match AuthScreen + stack so dissolve doesn't flash white. */
-const AUTH_FIELD = "#F6F0E6";
+/** Auth entry matches white gallery ground. */
+const AUTH_FIELD = colors.background;
 
 const MIN_SPLASH_MS = 1100;
-const FADE_OUT_MS = 700;
 const SETTLE_MS = 200;
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -51,20 +42,15 @@ function AppNavigation() {
   const { ready, profileReady, session, needsOnboarding, completeOnboarding } =
     useAuth();
   const [fontsLoaded, fontError] = useFonts({
-    Poppins_400Regular,
-    Poppins_500Medium,
-    Poppins_600SemiBold,
-    Poppins_700Bold,
+    PlusJakartaSans_400Regular,
+    PlusJakartaSans_500Medium,
+    PlusJakartaSans_700Bold,
   });
 
   const [minSplashDone, setMinSplashDone] = useState(false);
   const [navReady, setNavReady] = useState(false);
   const [settled, setSettled] = useState(false);
-  const [overlayMounted, setOverlayMounted] = useState(true);
-  const [fading, setFading] = useState(false);
-  const dissolveStarted = useRef(false);
   const nativeHidden = useRef(false);
-  const splashOpacity = useSharedValue(1);
 
   useEffect(() => {
     const t = setTimeout(() => setMinSplashDone(true), MIN_SPLASH_MS);
@@ -74,7 +60,8 @@ function AppNavigation() {
   const resourcesReady =
     (fontsLoaded || !!fontError) && ready && (!session || profileReady);
   const mountApp = resourcesReady;
-  const canDissolve = mountApp && minSplashDone && settled;
+  /** Splash covers the tree only until the app is ready — never leave it mounted. */
+  const showSplash = !(mountApp && minSplashDone && settled);
 
   useEffect(() => {
     if (!mountApp || !navReady) {
@@ -85,31 +72,10 @@ function AppNavigation() {
     return () => clearTimeout(t);
   }, [mountApp, navReady]);
 
-  const finishOverlay = useCallback(() => {
-    setOverlayMounted(false);
-  }, []);
-
   useEffect(() => {
-    if (!canDissolve || dissolveStarted.current) return;
-    dissolveStarted.current = true;
-    setFading(true);
+    if (showSplash) return;
     void SplashScreen.hideAsync().catch(() => undefined);
-
-    splashOpacity.value = withTiming(
-      0,
-      {
-        duration: FADE_OUT_MS,
-        easing: Easing.bezier(0.4, 0.0, 0.2, 1),
-      },
-      (finished) => {
-        if (finished) runOnJS(finishOverlay)();
-      },
-    );
-  }, [canDissolve, finishOverlay, splashOpacity]);
-
-  const splashStyle = useAnimatedStyle(() => ({
-    opacity: splashOpacity.value,
-  }));
+  }, [showSplash]);
 
   const hideNativeOnce = useCallback(() => {
     if (nativeHidden.current) return;
@@ -141,7 +107,7 @@ function AppNavigation() {
               { backgroundColor: isAuthEntry ? AUTH_FIELD : colors.background },
             ]}
           >
-            <StatusBar style={overlayMounted ? "light" : "dark"} />
+            <StatusBar style={showSplash ? "light" : "dark"} />
             <NavigationContainer
               theme={stackTheme}
               onReady={() => setNavReady(true)}
@@ -159,15 +125,15 @@ function AppNavigation() {
         )}
       </SafeAreaProvider>
 
-      {overlayMounted ? (
-        <Animated.View
-          pointerEvents={fading ? "none" : "auto"}
+      {showSplash ? (
+        <View
+          pointerEvents="auto"
           onLayout={hideNativeOnce}
-          style={[styles.splashOverlay, splashStyle]}
+          style={styles.splashOverlay}
           collapsable={false}
         >
           <AppLoadingScreen />
-        </Animated.View>
+        </View>
       ) : null}
     </GestureHandlerRootView>
   );
@@ -187,11 +153,11 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   boot: {
     flex: 1,
-    backgroundColor: colors.forest,
+    backgroundColor: colors.splash,
   },
   bootFill: {
     flex: 1,
-    backgroundColor: colors.forest,
+    backgroundColor: colors.splash,
   },
   app: {
     flex: 1,
@@ -200,6 +166,6 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     zIndex: 100,
     elevation: 100,
-    backgroundColor: colors.forest,
+    backgroundColor: colors.splash,
   },
 });

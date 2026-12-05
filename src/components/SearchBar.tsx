@@ -68,7 +68,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: colors.surface,
-    borderRadius: radii.full,
+    borderRadius: radii.md,
     paddingHorizontal: 14,
     paddingVertical: 12,
     gap: 10,
@@ -77,12 +77,7 @@ const styles = StyleSheet.create({
   },
   containerElevated: {
     backgroundColor: colors.white,
-    borderColor: "rgba(0,0,0,0.12)",
-    shadowColor: "#000",
-    shadowOpacity: 0.14,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 4,
+    borderColor: colors.border,
   },
   input: {
     flex: 1,
@@ -95,6 +90,6 @@ const styles = StyleSheet.create({
     flex: 1,
     fontFamily: typography.body,
     fontSize: 15,
-    color: colors.grayLight,
+    color: colors.mutedLight,
   },
 });

@@ -1,18 +1,20 @@
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useEffect, useState } from "react";
-import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { FlatList, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { fetchCommunities } from "../api/communities";
 import { searchAll } from "../api/search";
 import {
+  IconButton,
   ListRow,
   PromoBanner,
   SearchBar,
   SkeletonListRows,
 } from "../components";
 import { IconArrowLeft, IconMapPin } from "../icons";
+import { toUserFacingError } from "../lib/userFacingError";
 import type { RootStackParamList } from "../navigation/types";
 import { colors, typography } from "../theme";
 
@@ -105,9 +107,7 @@ export function SearchScreen() {
         } catch (err) {
           if (cancelled) return;
           setResults([]);
-          setError(
-            err instanceof Error ? err.message : "Failed to load search",
-          );
+          setError(toUserFacingError(err, "Failed to load search"));
         } finally {
           if (!cancelled) setLoading(false);
         }
@@ -124,13 +124,13 @@ export function SearchScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <View style={styles.header}>
-        <Pressable
+        <IconButton
           onPress={() => navigation.goBack()}
-          hitSlop={8}
+          accessibilityLabel="Go back"
           style={styles.backBtn}
         >
           <IconArrowLeft size={22} color={colors.ink} />
-        </Pressable>
+        </IconButton>
         <View style={styles.searchFlex}>
           <SearchBar
             value={query}
@@ -148,10 +148,7 @@ export function SearchScreen() {
       ) : error ? (
         <View style={styles.centered}>
           <Text style={styles.error}>{error}</Text>
-          <Text style={styles.empty}>
-            Set EXPO_PUBLIC_API_URL in .env to your Railway URL, then restart
-            Expo.
-          </Text>
+          <Text style={styles.empty}>Please try again in a moment.</Text>
         </View>
       ) : (
         <FlatList

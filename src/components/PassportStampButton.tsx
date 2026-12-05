@@ -1,18 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, StyleSheet } from "react-native";
+import { StyleSheet } from "react-native";
 
 import { fetchUserStamps, toggleStamp } from "../api/stamps";
 import { colors } from "../theme";
+import { IconButton } from "./IconButton";
 import { PostageStampIcon } from "./stamp/PostageStampIcon";
 
 type PassportStampButtonProps = {
   communityId: string;
   size?: number;
-  /** Shrink hit box for dense headers (icon size unchanged). */
+  /** Shrink chrome for dense headers (hit target stays usable). */
   compact?: boolean;
-  /** When provided, skips the initial stamps fetch. */
   initialStamped?: boolean;
-  /** Called after stamp state changes. */
   onStampedChange?: (stamped: boolean) => void;
 };
 
@@ -65,40 +64,26 @@ export function PassportStampButton({
     }
   }, [busy, stamped, communityId, onStampedChange]);
 
-  const btnStyle = compact ? styles.btnCompact : styles.btn;
+  const box = compact ? 32 : 40;
 
   return (
-    <Pressable
+    <IconButton
       onPress={onPress}
-      hitSlop={compact ? 6 : 8}
-      style={({ pressed }) => [btnStyle, pressed && styles.pressed]}
       disabled={busy}
-      accessibilityRole="button"
+      hitSlop={compact ? 8 : 10}
       accessibilityLabel={stamped ? "Remove stamp" : "Stamp place"}
+      style={[styles.chrome, { width: box, height: box }]}
     >
       <PostageStampIcon
         size={size}
         color={stamped ? colors.gold : colors.grayLight}
       />
-    </Pressable>
+    </IconButton>
   );
 }
 
 const styles = StyleSheet.create({
-  btn: {
-    width: 40,
-    height: 40,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  btnCompact: {
-    width: 28,
-    height: 40,
-    marginLeft: -8,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  pressed: {
-    opacity: 0.7,
+  chrome: {
+    backgroundColor: "transparent",
   },
 });

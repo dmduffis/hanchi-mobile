@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { toUserFacingError } from "../lib/userFacingError";
+import type { Community } from "../types";
 import { fetchCommunities, type ApiCommunity } from "./communities";
 import { mapApiCommunity } from "./mappers";
-import type { Community } from "../types";
 
 type State = {
   communities: Community[];
@@ -32,7 +33,7 @@ export function useCommunities(): State {
       } catch (err) {
         if (!cancelled) {
           setRaw([]);
-          setError(err instanceof Error ? err.message : "Failed to load");
+          setError(toUserFacingError(err, "Failed to load"));
         }
       } finally {
         if (!cancelled) setLoading(false);

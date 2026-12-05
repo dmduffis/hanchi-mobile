@@ -1,8 +1,9 @@
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { IconButton } from "../components";
 import { AchievementBadgeTile } from "../components/AchievementBadgeTile";
 import { mockBadges } from "../data/mockBadges";
 import { IconArrowLeft } from "../icons";
@@ -18,15 +19,13 @@ export function BadgeCollectionScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <View style={styles.topBar}>
-        <Pressable
+        <IconButton
           onPress={() => navigation.goBack()}
-          hitSlop={10}
+          accessibilityLabel="Go back"
           style={styles.backBtn}
-          accessibilityRole="button"
-          accessibilityLabel="Back"
         >
           <IconArrowLeft size={22} color={colors.ink} />
-        </Pressable>
+        </IconButton>
         <Text style={styles.title}>Badges</Text>
         <View style={styles.backBtn} />
       </View>

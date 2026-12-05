@@ -1,9 +1,10 @@
 /**
- * App icon set: Iconscout Unicons (line), plus a few Expo icons where Unicons fall short.
- * Import from here so screens stay consistent.
+ * App icon set — skinny Ionicons outlines (same weight as Collections bookmark).
+ * Home is a custom thin geometric house (Feather silhouette, Ionicons stroke).
  */
 import { Ionicons } from "@expo/vector-icons";
-import { createElement, type ComponentType } from "react";
+import { createElement, type ComponentProps, type ComponentType } from "react";
+import Svg, { Path } from "react-native-svg";
 
 export type IconProps = {
   color?: string;
@@ -11,6 +12,8 @@ export type IconProps = {
 };
 
 export type Icon = ComponentType<IconProps>;
+
+type IonName = ComponentProps<typeof Ionicons>["name"];
 
 function toIconSize(size?: string | number): number {
   if (typeof size === "number" && Number.isFinite(size)) return size;
@@ -21,84 +24,78 @@ function toIconSize(size?: string | number): number {
   return 24;
 }
 
-/** Clean outline bell — Unicons' solid bell reads too heavy in the header. */
-export function IconBell({ color = "currentColor", size }: IconProps) {
-  return createElement(Ionicons, {
-    name: "notifications-outline",
-    size: toIconSize(size),
-    color,
-  });
+function ion(name: IonName): Icon {
+  return function IonIcon({ color = "#222222", size }: IconProps) {
+    return createElement(Ionicons, {
+      name,
+      size: toIconSize(size),
+      color,
+    });
+  };
 }
 
-/** Outline heart for not-saved state. */
-export function IconHeart({ color = "currentColor", size }: IconProps) {
-  return createElement(Ionicons, {
-    name: "heart-outline",
-    size: toIconSize(size),
-    color,
-  });
+/** Modern house, stroke matched to Ionicons outline weight (~1.5 @ 24). */
+function IconHomeThin({ color = "currentColor", size }: IconProps) {
+  const s = toIconSize(size);
+  return createElement(
+    Svg,
+    { width: s, height: s, viewBox: "0 0 24 24", fill: "none" },
+    createElement(Path, {
+      d: "M3 10.5L12 3l9 7.5V20a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 20V10.5z",
+      stroke: color,
+      strokeWidth: 1.5,
+      strokeLinecap: "round",
+      strokeLinejoin: "round",
+    }),
+    createElement(Path, {
+      d: "M9 21.5V12h6v9.5",
+      stroke: color,
+      strokeWidth: 1.5,
+      strokeLinecap: "round",
+      strokeLinejoin: "round",
+    }),
+  );
 }
 
-/** Solid filled heart for favorited state. */
-export function IconHeartFilled({ color = "currentColor", size }: IconProps) {
-  return createElement(Ionicons, {
-    name: "heart",
-    size: toIconSize(size),
-    color,
-  });
-}
+export const IconBell = ion("notifications-outline");
+export const IconHeart = ion("heart-outline");
+export const IconHeartFilled = ion("heart");
+export const IconBookmark = ion("bookmark-outline");
+export const IconBookmarkFilled = ion("bookmark");
 
-/** Outline bookmark for collections. */
-export function IconBookmark({ color = "currentColor", size }: IconProps) {
-  return createElement(Ionicons, {
-    name: "bookmark-outline",
-    size: toIconSize(size),
-    color,
-  });
-}
-
-/** Filled bookmark for saved collections state. */
-export function IconBookmarkFilled({ color = "currentColor", size }: IconProps) {
-  return createElement(Ionicons, {
-    name: "bookmark",
-    size: toIconSize(size),
-    color,
-  });
-}
-
-export { default as IconArrowLeft } from "@iconscout/react-native-unicons/icons/uil-arrow-left";
-export { default as IconArrowRight } from "@iconscout/react-native-unicons/icons/uil-arrow-right";
-export { default as IconArrowsMaximize } from "@iconscout/react-native-unicons/icons/uil-expand-arrows";
-export { default as IconAward } from "@iconscout/react-native-unicons/icons/uil-award";
-export { default as IconAwardFilled } from "@iconscout/react-native-unicons/icons/uil-medal";
-export { default as IconBolt } from "@iconscout/react-native-unicons/icons/uil-bolt";
-export { default as IconBook2 } from "@iconscout/react-native-unicons/icons/uil-book";
-export { default as IconBuilding } from "@iconscout/react-native-unicons/icons/uil-building";
-export { default as IconCheck } from "@iconscout/react-native-unicons/icons/uil-check";
-export { default as IconChevronDown } from "@iconscout/react-native-unicons/icons/uil-angle-down";
-export { default as IconChevronRight } from "@iconscout/react-native-unicons/icons/uil-angle-right";
-export { default as IconChevronUp } from "@iconscout/react-native-unicons/icons/uil-angle-up";
-export { default as IconClock } from "@iconscout/react-native-unicons/icons/uil-clock";
-export { default as IconCoffee } from "@iconscout/react-native-unicons/icons/uil-coffee";
-export { default as IconCompass } from "@iconscout/react-native-unicons/icons/uil-compass";
-export { default as IconFire } from "@iconscout/react-native-unicons/icons/uil-fire";
-export { default as IconGlobe } from "@iconscout/react-native-unicons/icons/uil-globe";
-export { default as IconHelpCircle } from "@iconscout/react-native-unicons/icons/uil-question-circle";
-export { default as IconHome } from "@iconscout/react-native-unicons/icons/uil-estate";
-export { default as IconImage } from "@iconscout/react-native-unicons/icons/uil-image";
-export { default as IconList } from "@iconscout/react-native-unicons/icons/uil-list-ul";
-export { default as IconLocate } from "@iconscout/react-native-unicons/icons/uil-location-arrow";
-export { default as IconMap } from "@iconscout/react-native-unicons/icons/uil-map";
-export { default as IconMapPin } from "@iconscout/react-native-unicons/icons/uil-map-marker";
-export { default as IconMinus } from "@iconscout/react-native-unicons/icons/uil-minus";
-export { default as IconMoon } from "@iconscout/react-native-unicons/icons/uil-moon";
-export { default as IconNavigation } from "@iconscout/react-native-unicons/icons/uil-navigator";
-export { default as IconPlus } from "@iconscout/react-native-unicons/icons/uil-plus";
-export { default as IconSearch } from "@iconscout/react-native-unicons/icons/uil-search";
-export { default as IconSetting } from "@iconscout/react-native-unicons/icons/uil-setting";
-export { default as IconStar } from "@iconscout/react-native-unicons/icons/uil-star";
-export { default as IconToolsKitchen2 } from "@iconscout/react-native-unicons/icons/uil-utensils";
-export { default as IconUser } from "@iconscout/react-native-unicons/icons/uil-user";
-export { default as IconUsers } from "@iconscout/react-native-unicons/icons/uil-users-alt";
-export { default as IconX } from "@iconscout/react-native-unicons/icons/uil-times";
-export { default as IconEllipsisV } from "@iconscout/react-native-unicons/icons/uil-ellipsis-v";
+export const IconArrowLeft = ion("arrow-back-outline");
+export const IconArrowRight = ion("arrow-forward-outline");
+export const IconArrowsMaximize = ion("expand-outline");
+export const IconAward = ion("ribbon-outline");
+export const IconAwardFilled = ion("medal-outline");
+export const IconBolt = ion("flash-outline");
+export const IconBook2 = ion("book-outline");
+export const IconBuilding = ion("business-outline");
+export const IconCheck = ion("checkmark-outline");
+export const IconChevronDown = ion("chevron-down-outline");
+export const IconChevronRight = ion("chevron-forward-outline");
+export const IconChevronUp = ion("chevron-up-outline");
+export const IconClock = ion("time-outline");
+export const IconCoffee = ion("cafe-outline");
+export const IconCompass = ion("compass-outline");
+export const IconFire = ion("flame-outline");
+export const IconGlobe = ion("globe-outline");
+export const IconHelpCircle = ion("help-circle-outline");
+export const IconHome = IconHomeThin;
+export const IconImage = ion("image-outline");
+export const IconList = ion("list-outline");
+export const IconLocate = ion("locate-outline");
+export const IconMap = ion("map-outline");
+export const IconMapPin = ion("location-outline");
+export const IconMinus = ion("remove-outline");
+export const IconMoon = ion("moon-outline");
+export const IconNavigation = ion("navigate-outline");
+export const IconPlus = ion("add-outline");
+export const IconSearch = ion("search-outline");
+export const IconSetting = ion("settings-outline");
+export const IconStar = ion("star-outline");
+export const IconToolsKitchen2 = ion("restaurant-outline");
+export const IconUser = ion("person-outline");
+export const IconUsers = ion("people-outline");
+export const IconX = ion("close-outline");
+export const IconEllipsisV = ion("ellipsis-vertical");

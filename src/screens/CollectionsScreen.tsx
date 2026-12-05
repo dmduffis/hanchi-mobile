@@ -3,7 +3,6 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useCallback, useState } from "react";
 import {
   Image,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -19,7 +18,9 @@ import {
   listMyCollections,
   type ApiCollectionSummary,
 } from "../api/collections";
+import { HeaderIconButton, ScreenOverlay } from "../components";
 import { IconBookmark, IconPlus } from "../icons";
+import { toUserFacingError } from "../lib/userFacingError";
 import type { RootStackParamList } from "../navigation/types";
 import { colors, radii, typography } from "../theme";
 
@@ -89,46 +90,48 @@ export function CollectionsScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safe} edges={["top"]}>
-      <View style={styles.header}>
-        <Text style={styles.title}>Collections</Text>
-        <Pressable
-          onPress={() => setCreating(true)}
-          style={styles.addBtn}
-          accessibilityLabel="Create collection"
+    <View style={styles.root}>
+      <SafeAreaView style={styles.safe} edges={["top"]}>
+        <View style={styles.header}>
+          <Text style={styles.title}>Collections</Text>
+          <HeaderIconButton
+            onPress={() => setCreating(true)}
+            style={styles.addBtn}
+            accessibilityLabel="Create collection"
+          >
+            <IconPlus size={20} color={colors.white} />
+          </HeaderIconButton>
+        </View>
+
+        <ScrollView
+          contentContainerStyle={styles.scroll}
+          showsVerticalScrollIndicator={false}
         >
-          <IconPlus size={20} color={colors.white} />
-        </Pressable>
-      </View>
-
-      <ScrollView
-        contentContainerStyle={styles.scroll}
-        showsVerticalScrollIndicator={false}
-      >
-        {loading ? (
-          <Text style={styles.muted}>Loading…</Text>
-        ) : (
-          <>
-            <Text style={styles.section}>Yours</Text>
-            {mine.length === 0 ? (
-              <Text style={styles.muted}>
-                Save places and dishes. They will land in Saved.
-              </Text>
-            ) : (
-              mine.map((c) => renderCard(c))
-            )}
-
-            {following.length > 0 ? (
-              <>
-                <Text style={[styles.section, styles.sectionSpaced]}>
-                  Following
+          {loading ? (
+            <Text style={styles.muted}>Loading…</Text>
+          ) : (
+            <>
+              <Text style={styles.section}>Yours</Text>
+              {mine.length === 0 ? (
+                <Text style={styles.muted}>
+                  Save places and dishes. They will land in Saved.
                 </Text>
-                {following.map((c) => renderCard(c, true))}
-              </>
-            ) : null}
-          </>
-        )}
-      </ScrollView>
+              ) : (
+                mine.map((c) => renderCard(c))
+              )}
+
+              {following.length > 0 ? (
+                <>
+                  <Text style={[styles.section, styles.sectionSpaced]}>
+                    Following
+                  </Text>
+                  {following.map((c) => renderCard(c, true))}
+                </>
+              ) : null}
+            </>
+          )}
+        </ScrollView>
+      </SafeAreaView>
 
       <CreateCollectionModal
         visible={creating}
@@ -139,7 +142,7 @@ export function CollectionsScreen() {
           openCollection(id);
         }}
       />
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -157,13 +160,10 @@ function CreateCollectionModal({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  if (!visible) return null;
+
   return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      presentationStyle="pageSheet"
-      onRequestClose={onClose}
-    >
+    <ScreenOverlay visible={visible}>
       <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
         <View style={styles.createHeader}>
           <Pressable onPress={onClose} hitSlop={8}>
@@ -221,7 +221,7 @@ function CreateCollectionModal({
                 setName("");
                 onCreated(c.id);
               } catch (e) {
-                setError(e instanceof Error ? e.message : "Failed");
+                setError(toUserFacingError(e, "Failed"));
               } finally {
                 setBusy(false);
               }
@@ -233,11 +233,12 @@ function CreateCollectionModal({
           </Pressable>
         </View>
       </SafeAreaView>
-    </Modal>
+    </ScreenOverlay>
   );
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.background },
   safe: { flex: 1, backgroundColor: colors.background },
   header: {
     flexDirection: "row",
@@ -249,23 +250,27 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: typography.display,
-    fontSize: 28,
+    fontSize: 34,
+    lineHeight: 38,
+    letterSpacing: -0.6,
     color: colors.ink,
   },
   addBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.forest,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.ink,
     alignItems: "center",
     justifyContent: "center",
+    flexShrink: 0,
+    zIndex: 2,
   },
   scroll: { paddingHorizontal: 20, paddingBottom: 40 },
   section: {
-    fontFamily: typography.bodySemibold,
-    fontSize: 12,
-    color: colors.gray,
-    letterSpacing: 0.6,
+    fontFamily: typography.mono,
+    fontSize: 11,
+    color: colors.mutedLight,
+    letterSpacing: 0.8,
     textTransform: "uppercase",
     marginBottom: 10,
   },
@@ -273,7 +278,7 @@ const styles = StyleSheet.create({
   muted: {
     fontFamily: typography.body,
     fontSize: 14,
-    color: colors.gray,
+    color: colors.muted,
     lineHeight: 20,
   },
   card: {

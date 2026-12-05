@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useCommunities } from "../api/useCommunities";
-import { PrimaryButton, Skeleton } from "../components";
+import { IconButton, PrimaryButton, Skeleton } from "../components";
 import { IconX } from "../icons";
 import type { RootStackParamList } from "../navigation/types";
 import { colors, typography } from "../theme";
@@ -26,13 +26,15 @@ export function DropInScreen() {
   return (
     <View style={styles.root}>
       <SafeAreaView style={styles.safe}>
-        <Pressable
-          onPress={() => navigation.goBack()}
-          style={styles.close}
-          hitSlop={8}
-        >
-          <IconX size={24} color={colors.white} />
-        </Pressable>
+        <View style={styles.close}>
+          <IconButton
+            onPress={() => navigation.goBack()}
+            accessibilityLabel="Close"
+            hitPadding={12}
+          >
+            <IconX size={24} color={colors.white} />
+          </IconButton>
+        </View>
 
         <View style={styles.center}>
           {loading ? (
@@ -85,7 +87,7 @@ const styles = StyleSheet.create({
   },
   close: {
     alignSelf: "flex-end",
-    padding: 20,
+    padding: 8,
   },
   center: {
     flex: 1,
