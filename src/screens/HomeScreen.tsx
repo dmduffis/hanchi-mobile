@@ -26,6 +26,7 @@ import { useCommunities } from "../api/useCommunities";
 import {
   CircularFlag,
   EthnicityFlags,
+  HeaderIconButton,
   ListRow,
   SearchBar,
   SearchResultsPanel,
@@ -250,25 +251,27 @@ export function HomeScreen() {
         keyboardDismissMode="on-drag"
       >
         <View style={styles.header}>
-          <View>
+          <View style={styles.headerCopy}>
             <Text style={styles.greeting}>{getGreeting()}</Text>
             <Text style={styles.subGreeting}>Ready to explore nearby?</Text>
           </View>
           <View style={styles.headerActions}>
-            <Pressable
+            <HeaderIconButton
               onPress={() => navigation.navigate("Notifications")}
               style={styles.iconBtn}
-              hitSlop={8}
+              accessibilityLabel="Notifications"
             >
               <IconBell size={22} color={colors.ink} />
-            </Pressable>
-            <Pressable
-              onPress={() => navigation.navigate("Profile")}
+            </HeaderIconButton>
+            <HeaderIconButton
+              onPress={() =>
+                navigation.navigate("MainTabs", { screen: "Profile" })
+              }
               style={styles.avatar}
-              hitSlop={8}
+              accessibilityLabel="Account"
             >
               <Text style={styles.avatarText}>A</Text>
-            </Pressable>
+            </HeaderIconButton>
           </View>
         </View>
 
@@ -325,7 +328,7 @@ export function HomeScreen() {
                 }
               >
                 <View style={styles.mapCta}>
-                  <IconArrowsMaximize size={14} color={colors.forest} />
+                  <IconArrowsMaximize size={14} color={colors.ink} />
                   <Text style={styles.mapCtaText}>Open map</Text>
                 </View>
               </Pressable>
@@ -455,27 +458,38 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "center",
+    alignItems: "flex-start",
     marginBottom: 16,
     marginTop: 8,
+    gap: 12,
+  },
+  headerCopy: {
+    flex: 1,
+    gap: 4,
+    minWidth: 0,
+    overflow: "hidden",
+    paddingRight: 4,
   },
   greeting: {
     fontFamily: typography.display,
-    fontSize: 28,
-    lineHeight: 34,
+    fontSize: 34,
+    lineHeight: 38,
+    letterSpacing: -0.6,
     color: colors.ink,
   },
   subGreeting: {
     fontFamily: typography.body,
     fontSize: 14,
     lineHeight: 18,
-    color: colors.gray,
-    marginTop: 0,
+    color: colors.muted,
   },
   headerActions: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: 8,
+    paddingTop: 4,
+    flexShrink: 0,
+    zIndex: 2,
   },
   iconBtn: {
     padding: 4,
@@ -484,20 +498,20 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: colors.forest,
+    backgroundColor: colors.ink,
     alignItems: "center",
     justifyContent: "center",
   },
   avatarText: {
     fontFamily: typography.bodySemibold,
     color: colors.white,
-    fontSize: 14,
+    fontSize: 13,
   },
   searchSection: {
     marginTop: 16,
   },
   mapPeek: {
-    height: 200,
+    height: 168,
     borderRadius: radii.lg,
     overflow: "hidden",
     marginTop: 16,
@@ -507,39 +521,40 @@ const styles = StyleSheet.create({
   },
   mapHitArea: {
     ...StyleSheet.absoluteFill,
-    justifyContent: "flex-end",
-    alignItems: "flex-end",
-    padding: 12,
+    justifyContent: "flex-start",
+    alignItems: "flex-start",
+    padding: 14,
   },
   mapCta: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
     backgroundColor: colors.white,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
     borderRadius: radii.full,
     borderWidth: 1,
     borderColor: colors.border,
   },
   mapCtaText: {
-    fontFamily: typography.bodySemibold,
-    fontSize: 13,
-    color: colors.forest,
+    fontFamily: typography.bodyMedium,
+    fontSize: 12,
+    color: colors.ink,
   },
   section: {
     marginTop: 24,
   },
   sectionTitle: {
-    fontFamily: typography.display,
-    fontSize: 20,
+    fontFamily: typography.bodyBold,
+    fontSize: 22,
+    letterSpacing: -0.3,
     color: colors.ink,
     marginBottom: 12,
   },
   emptySearch: {
     fontFamily: typography.body,
     fontSize: 14,
-    color: colors.gray,
+    color: colors.muted,
   },
   dishRow: {
     gap: 12,
@@ -547,17 +562,12 @@ const styles = StyleSheet.create({
   },
   dishCard: {
     width: DISH_CARD_WIDTH,
-    backgroundColor: colors.surface,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 10,
   },
   dishImage: {
     width: "100%",
-    height: 110,
+    height: 148,
     borderRadius: radii.sm,
-    backgroundColor: colors.background,
+    backgroundColor: colors.tertiary,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 10,
@@ -583,24 +593,24 @@ const styles = StyleSheet.create({
     color: colors.ink,
   },
   dishCommunity: {
-    fontFamily: typography.body,
-    fontSize: 12,
-    lineHeight: 16,
-    color: colors.gray,
+    fontFamily: typography.monoRegular,
+    fontSize: 11,
+    lineHeight: 14,
+    color: colors.mutedLight,
     marginTop: 2,
   },
   dishProof: {
     fontFamily: typography.body,
     fontSize: 11,
     lineHeight: 14,
-    color: colors.forest,
+    color: colors.kola,
     marginTop: 6,
   },
   proofLine: {
     fontFamily: typography.body,
     fontSize: 12,
     lineHeight: 16,
-    color: colors.forest,
+    color: colors.kola,
     marginTop: 2,
   },
 });

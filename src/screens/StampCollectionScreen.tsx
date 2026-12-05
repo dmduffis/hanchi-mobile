@@ -2,7 +2,6 @@ import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useCallback, useMemo, useState } from "react";
 import {
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -13,7 +12,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { fetchUserStamps, type ApiStamp } from "../api/stamps";
 import { useCommunities } from "../api/useCommunities";
-import { Skeleton, Stamp } from "../components";
+import { IconButton, Skeleton, Stamp } from "../components";
 import { IconArrowLeft } from "../icons";
 import {
   sortStampsNewestFirst,
@@ -66,15 +65,13 @@ export function StampCollectionScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <View style={styles.topBar}>
-        <Pressable
+        <IconButton
           onPress={() => navigation.goBack()}
-          hitSlop={10}
+          accessibilityLabel="Go back"
           style={styles.backBtn}
-          accessibilityRole="button"
-          accessibilityLabel="Back"
         >
           <IconArrowLeft size={22} color={colors.ink} />
-        </Pressable>
+        </IconButton>
         <Text style={styles.title}>Stamps</Text>
         <View style={styles.backBtn} />
       </View>

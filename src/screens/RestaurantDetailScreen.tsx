@@ -20,17 +20,19 @@ import {
   DishTryButton,
   FavoriteHeart,
   FavoriteThumb,
+  IconButton,
   ListRow,
   PhotoPlaceholder,
   PriceRatingRow,
   SkeletonDetail,
 } from "../components";
+import { getCommunityCountryCode } from "../data/communityFlags";
 import {
   primaryEthnicityCountryCode,
   primaryEthnicityEmoji,
 } from "../data/ethnicityFlags";
-import { getCommunityCountryCode } from "../data/communityFlags";
 import { IconArrowLeft, IconClock, IconMapPin, IconUsers } from "../icons";
+import { toUserFacingError } from "../lib/userFacingError";
 import type { RootStackParamList } from "../navigation/types";
 import { colors, radii, typography } from "../theme";
 
@@ -73,7 +75,7 @@ export function RestaurantDetailScreen() {
         }
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Failed to load");
+          setError(toUserFacingError(err, "Failed to load"));
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -114,13 +116,13 @@ export function RestaurantDetailScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <View style={styles.nav}>
-        <Pressable
+        <IconButton
           onPress={() => navigation.goBack()}
-          hitSlop={8}
+          accessibilityLabel="Go back"
           style={styles.backBtn}
         >
           <IconArrowLeft size={22} color={colors.ink} />
-        </Pressable>
+        </IconButton>
         <Text style={styles.navTitle} numberOfLines={1}>
           {poi.name}
         </Text>

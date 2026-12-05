@@ -1,8 +1,8 @@
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 
 import {
-  IconBookmark,
   IconBook2,
+  IconBookmark,
   IconHome,
   IconMap,
   IconUser,
@@ -31,8 +31,8 @@ export function TabNavigator() {
     <Tab.Navigator
       screenOptions={({ route }) => ({
         headerShown: false,
-        tabBarActiveTintColor: colors.forest,
-        tabBarInactiveTintColor: colors.grayLight,
+        tabBarActiveTintColor: colors.ink,
+        tabBarInactiveTintColor: colors.mutedLight,
         tabBarStyle: {
           backgroundColor: colors.white,
           borderTopColor: colors.border,
@@ -41,11 +41,11 @@ export function TabNavigator() {
         },
         tabBarLabelStyle: {
           fontFamily: typography.bodyMedium,
-          fontSize: 11,
+          fontSize: 10,
         },
-        tabBarIcon: ({ color, size }) => {
+        tabBarIcon: ({ color }) => {
           const TabIcon = TAB_ICONS[route.name];
-          return <TabIcon size={size} color={color} />;
+          return <TabIcon size={22} color={color} />;
         },
       })}
     >

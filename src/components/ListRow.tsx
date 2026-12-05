@@ -32,16 +32,8 @@ export function ListRow({
   rightAlign = "center",
   showChevron = true,
 }: ListRowProps) {
-  return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.row,
-        rightAlign === "top" && styles.rowTop,
-        pressed && styles.pressed,
-      ]}
-      disabled={!onPress}
-    >
+  const body = (
+    <>
       {leading ? (
         <View style={styles.leading}>{leading}</View>
       ) : thumbnail ? (
@@ -58,41 +50,34 @@ export function ListRow({
             {subtitle}
           </Text>
         ) : null}
-        {belowElement ? (
-          <View
-            style={styles.below}
-            onStartShouldSetResponder={() => true}
-            onTouchEnd={(e) => e.stopPropagation()}
-          >
-            {belowElement}
-          </View>
-        ) : null}
+        {belowElement ? <View style={styles.below}>{belowElement}</View> : null}
       </View>
+    </>
+  );
+
+  return (
+    <View style={[styles.row, rightAlign === "top" && styles.rowTop]}>
+      {onPress ? (
+        <Pressable
+          onPress={onPress}
+          style={({ pressed }) => [styles.main, pressed && styles.pressed]}
+        >
+          {body}
+        </Pressable>
+      ) : (
+        <View style={styles.main}>{body}</View>
+      )}
       {rightElement || (showChevron && onPress) ? (
         <View
           style={[styles.trailing, rightAlign === "top" && styles.trailingTop]}
-          // Isolate trailing controls so the row Pressable doesn't steal /
-          // double-fire presses on bookmark.
-          onStartShouldSetResponder={() => true}
-          onMoveShouldSetResponder={() => true}
-          pointerEvents="box-none"
         >
-          {rightElement ? (
-            <View
-              onStartShouldSetResponder={() => true}
-              // Swallow the touch so parent row onPress never runs alongside
-              // nested bookmark presses.
-              onTouchEnd={(e) => e.stopPropagation()}
-            >
-              {rightElement}
-            </View>
-          ) : null}
+          {rightElement}
           {showChevron && onPress ? (
             <IconChevronRight size={18} color={colors.grayLight} />
           ) : null}
         </View>
       ) : null}
-    </Pressable>
+    </View>
   );
 }
 
@@ -107,6 +92,13 @@ const styles = StyleSheet.create({
   },
   rowTop: {
     alignItems: "flex-start",
+  },
+  main: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    minWidth: 0,
   },
   pressed: {
     opacity: 0.7,
@@ -138,9 +130,9 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   subtitle: {
-    fontFamily: typography.body,
-    fontSize: 13,
-    color: colors.gray,
+    fontFamily: typography.monoRegular,
+    fontSize: 11,
+    color: colors.mutedLight,
     marginTop: 2,
   },
   below: {
@@ -152,6 +144,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 4,
     flexShrink: 0,
+    zIndex: 2,
   },
   trailingTop: {
     marginTop: 2,

@@ -22,7 +22,7 @@ import {
   type ApiCollectionDetail,
   type ApiCollectionItem,
 } from "../api/collections";
-import { FavoriteThumb, ListRow } from "../components";
+import { FavoriteThumb, IconButton, ListRow } from "../components";
 import {
   getCommunityCountryCode,
   getCommunityFlag,
@@ -32,6 +32,7 @@ import {
   primaryEthnicityEmoji,
 } from "../data/ethnicityFlags";
 import { IconArrowLeft } from "../icons";
+import { toUserFacingError } from "../lib/userFacingError";
 import type { RootStackParamList } from "../navigation/types";
 import { colors, radii, typography } from "../theme";
 
@@ -56,7 +57,7 @@ export function CollectionDetailScreen() {
         : await fetchCollection(collectionId as string);
       setDetail(data);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not load collection");
+      setError(toUserFacingError(e, "Could not load collection"));
       setDetail(null);
     } finally {
       setLoading(false);
@@ -189,13 +190,13 @@ export function CollectionDetailScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <View style={styles.nav}>
-        <Pressable
+        <IconButton
           onPress={() => navigation.goBack()}
-          hitSlop={8}
+          accessibilityLabel="Go back"
           style={styles.backBtn}
         >
           <IconArrowLeft size={22} color={colors.ink} />
-        </Pressable>
+        </IconButton>
         <Text style={styles.navTitle} numberOfLines={1}>
           {detail?.name ?? "Collection"}
         </Text>

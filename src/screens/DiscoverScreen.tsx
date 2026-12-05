@@ -5,7 +5,12 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { fetchRoutes, type ApiRouteSummary } from "../api/routes";
-import { PrimaryButton, PromoBanner, SkeletonListRows } from "../components";
+import {
+  IconButton,
+  PrimaryButton,
+  PromoBanner,
+  SkeletonListRows,
+} from "../components";
 import {
   IconArrowLeft,
   IconAward,
@@ -13,6 +18,7 @@ import {
   IconChevronRight,
   IconNavigation,
 } from "../icons";
+import { toUserFacingError } from "../lib/userFacingError";
 import type { RootStackParamList } from "../navigation/types";
 import { colors, radii, typography } from "../theme";
 
@@ -33,9 +39,7 @@ export function DiscoverScreen() {
         if (!cancelled) setRoutes(data);
       } catch (err) {
         if (!cancelled) {
-          setError(
-            err instanceof Error ? err.message : "Failed to load routes",
-          );
+          setError(toUserFacingError(err, "Failed to load routes"));
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -58,13 +62,13 @@ export function DiscoverScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <View style={styles.nav}>
-        <Pressable
+        <IconButton
           onPress={() => navigation.goBack()}
-          hitSlop={8}
+          accessibilityLabel="Go back"
           style={styles.backBtn}
         >
           <IconArrowLeft size={22} color={colors.ink} />
-        </Pressable>
+        </IconButton>
         <Text style={styles.navTitle}>Discover</Text>
         <View style={{ width: 40 }} />
       </View>

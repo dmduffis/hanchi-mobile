@@ -154,8 +154,8 @@ const styles = StyleSheet.create({
   },
   errorBtn: {
     marginTop: 8,
-    backgroundColor: colors.forest,
-    borderRadius: 14,
+    backgroundColor: colors.ink,
+    borderRadius: 10,
     paddingVertical: 14,
     alignItems: "center",
   },
@@ -170,7 +170,7 @@ const styles = StyleSheet.create({
   },
   errorBtnGhostText: {
     fontFamily: typography.bodyMedium,
-    color: colors.forest,
+    color: colors.kola,
     fontSize: 15,
   },
 });

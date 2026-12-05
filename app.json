@@ -7,11 +7,6 @@
     "icon": "./assets/images/icon.png",
     "scheme": "hanchi",
     "userInterfaceStyle": "light",
-    "splash": {
-      "image": "./assets/images/splash-hanchi.png",
-      "resizeMode": "cover",
-      "backgroundColor": "#7C3AED"
-    },
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.hanchi.app",
@@ -30,10 +25,7 @@
       },
       "package": "com.hanchi.app",
       "predictiveBackGestureEnabled": false,
-      "permissions": [
-        "ACCESS_COARSE_LOCATION",
-        "ACCESS_FINE_LOCATION"
-      ]
+      "permissions": ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION"]
     },
     "web": {
       "favicon": "./assets/images/favicon.png"
@@ -62,7 +54,9 @@
         }
       ],
       "expo-secure-store",
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-image",
+      "expo-status-bar"
     ],
     "experiments": {
       "reactCompiler": true

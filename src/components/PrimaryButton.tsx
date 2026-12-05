@@ -30,6 +30,8 @@ export function PrimaryButton({
     <Pressable
       onPress={onPress}
       disabled={disabled || loading}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: disabled || loading, busy: loading }}
       style={({ pressed }) => [
         styles.button,
         isGhost && styles.ghost,
@@ -39,7 +41,7 @@ export function PrimaryButton({
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={isGhost ? colors.forest : colors.white} />
+        <ActivityIndicator color={isGhost ? colors.ink : colors.white} />
       ) : (
         <Text style={[styles.label, isGhost && styles.ghostLabel]}>
           {label}
@@ -51,7 +53,7 @@ export function PrimaryButton({
 
 const styles = StyleSheet.create({
   button: {
-    backgroundColor: colors.forest,
+    backgroundColor: colors.ink,
     borderRadius: radii.md,
     paddingVertical: 14,
     paddingHorizontal: 20,
@@ -73,7 +75,7 @@ const styles = StyleSheet.create({
     color: colors.white,
   },
   ghostLabel: {
-    color: colors.forest,
+    color: colors.kola,
     fontFamily: typography.bodyMedium,
   },
 });

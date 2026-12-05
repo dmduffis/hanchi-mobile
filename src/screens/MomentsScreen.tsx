@@ -2,15 +2,14 @@ import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  Alert,
   Image,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
-  Alert,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -24,14 +23,17 @@ import {
 import { searchAll } from "../api/search";
 import { createStamp, fetchUserStamps, type ApiStamp } from "../api/stamps";
 import { useCommunities } from "../api/useCommunities";
+import { useAuth } from "../auth/AuthContext";
 import {
   CircularFlag,
+  HeaderIconButton,
+  IconButton,
   MomentPhotos,
   PrimaryButton,
+  ScreenOverlay,
   SearchBar,
   SkeletonListRows,
 } from "../components";
-import { useAuth } from "../auth/AuthContext";
 import { getCommunityCountryCode } from "../data/communityFlags";
 import { filterCommunities, scoreCommunityQuery } from "../data/cultureFilters";
 import {
@@ -62,9 +64,10 @@ import {
   uploadLocalPhoto,
   type LocalPhoto,
 } from "../lib/uploadPhoto";
+import { toUserFacingError } from "../lib/userFacingError";
 import type { RootStackParamList } from "../navigation/types";
-import type { MomentItem } from "../types";
 import { colors, radii, typography } from "../theme";
+import type { MomentItem } from "../types";
 
 const AVATAR = 36;
 const AVATAR_FLAG = 17;
@@ -245,7 +248,7 @@ export function MomentsScreen() {
       setEntries([]);
       setStamps([]);
       setDishTries([]);
-      setError(e instanceof Error ? e.message : "Couldn’t load moments");
+      setError(toUserFacingError(e, "Couldn’t load moments"));
     } finally {
       setLoading(false);
     }
@@ -375,9 +378,7 @@ export function MomentsScreen() {
               await deleteJournalEntry(item.id);
               setEntries((prev) => prev.filter((e) => e.id !== item.id));
             } catch (e) {
-              setError(
-                e instanceof Error ? e.message : "Couldn’t delete moment",
-              );
+              setError(toUserFacingError(e, "Couldn’t delete moment"));
             }
           })();
         },
@@ -607,11 +608,10 @@ export function MomentsScreen() {
       setComposeOpen(false);
     } catch (e) {
       setError(
-        e instanceof Error
-          ? e.message
-          : editingId
-            ? "Couldn’t save moment"
-            : "Couldn’t post moment",
+        toUserFacingError(
+          e,
+          editingId ? "Couldn’t save moment" : "Couldn’t post moment",
+        ),
       );
     } finally {
       setSaving(false);
@@ -633,17 +633,18 @@ export function MomentsScreen() {
         );
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn’t open photos");
+      setError(toUserFacingError(e, "Couldn’t open photos"));
     }
   };
 
+  const openCompose = () => {
+    setComposeOpen(true);
+    resetCompose();
+  };
+
   return (
-    <SafeAreaView style={styles.safe} edges={["top"]}>
-      <ScrollView
-        contentContainerStyle={styles.scroll}
-        showsVerticalScrollIndicator={false}
-        onScrollBeginDrag={() => setMenuOpenId(null)}
-      >
+    <View style={styles.root}>
+      <SafeAreaView style={styles.safe} edges={["top"]}>
         <View style={styles.header}>
           <View style={styles.headerText}>
             <Text style={styles.title}>Moments</Text>
@@ -651,290 +652,280 @@ export function MomentsScreen() {
               Posts, check-ins, stamps, and dishes from your wanderings.
             </Text>
           </View>
-          <Pressable
-            onPress={() => {
-              resetCompose();
-              setComposeOpen(true);
-            }}
+          <HeaderIconButton
+            onPress={openCompose}
             style={styles.addBtn}
-            accessibilityRole="button"
             accessibilityLabel="Add a moment"
           >
             <IconPlus size={22} color={colors.white} />
-          </Pressable>
+          </HeaderIconButton>
         </View>
 
-        {loading ? (
-          <SkeletonListRows count={5} />
-        ) : feed.length === 0 ? (
-          <View style={styles.emptyWrap}>
-            <Text style={styles.emptyTitle}>No moments yet</Text>
-            <Text style={styles.empty}>
-              Share a short note about a place you visited. When friends join
-              Hanchi, their check-ins will land here too.
-            </Text>
-            <PrimaryButton
-              label="Write a moment"
-              onPress={() => {
-                resetCompose();
-                setComposeOpen(true);
-              }}
-            />
-          </View>
-        ) : (
-          <>
-            {feed.map((item) => {
-              const displayName = item.kind === "own" ? "You" : item.authorName;
-              const initial = (
-                item.kind === "own" ? displayName : item.authorName
-              )
-                .charAt(0)
-                .toUpperCase();
-              const isStamp = item.activity === "stamp";
-              const isDishTry = item.activity === "dish_try";
-              const placeLabel =
-                item.restaurantName ?? item.communityName ?? null;
-              const checkedIn = !isStamp && !isDishTry && Boolean(placeLabel);
-              const placeFlag = item.placeCountryCode
-                ? `${countryFlagEmoji(item.placeCountryCode)} `
-                : "";
-              const venueLabel = isDishTry
-                ? (item.restaurantName ?? item.communityName ?? null)
-                : null;
+        <ScrollView
+          contentContainerStyle={styles.scroll}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          onScrollBeginDrag={() => setMenuOpenId(null)}
+        >
+          {loading ? (
+            <SkeletonListRows count={5} />
+          ) : feed.length === 0 ? (
+            <View style={styles.emptyWrap}>
+              <Text style={styles.emptyTitle}>No moments yet</Text>
+              <Text style={styles.empty}>
+                Share a short note about a place you visited. When friends join
+                Hanchi, their check-ins will land here too.
+              </Text>
+              <PrimaryButton label="Write a moment" onPress={openCompose} />
+            </View>
+          ) : (
+            <>
+              {feed.map((item) => {
+                const displayName =
+                  item.kind === "own" ? "You" : item.authorName;
+                const initial = (
+                  item.kind === "own" ? displayName : item.authorName
+                )
+                  .charAt(0)
+                  .toUpperCase();
+                const isStamp = item.activity === "stamp";
+                const isDishTry = item.activity === "dish_try";
+                const placeLabel =
+                  item.restaurantName ?? item.communityName ?? null;
+                const checkedIn = !isStamp && !isDishTry && Boolean(placeLabel);
+                const placeFlag = item.placeCountryCode
+                  ? `${countryFlagEmoji(item.placeCountryCode)} `
+                  : "";
+                const venueLabel = isDishTry
+                  ? (item.restaurantName ?? item.communityName ?? null)
+                  : null;
 
-              const onPressCard = () => {
-                if (isDishTry && item.restaurantId) {
-                  navigation.navigate("RestaurantDetail", {
-                    restaurantId: item.restaurantId,
-                  });
-                  return;
-                }
-                if (!isStamp && !isDishTry && item.restaurantId) {
-                  navigation.navigate("RestaurantDetail", {
-                    restaurantId: item.restaurantId,
-                  });
-                  return;
-                }
-                if (item.communityId) {
-                  navigation.navigate("CommunityProfile", {
-                    communityId: item.communityId,
-                  });
-                }
-              };
-              const disabled = isDishTry
-                ? !item.restaurantId && !item.communityId
-                : !item.restaurantId && !item.communityId;
+                const onPressCard = () => {
+                  if (isDishTry && item.restaurantId) {
+                    navigation.navigate("RestaurantDetail", {
+                      restaurantId: item.restaurantId,
+                    });
+                    return;
+                  }
+                  if (!isStamp && !isDishTry && item.restaurantId) {
+                    navigation.navigate("RestaurantDetail", {
+                      restaurantId: item.restaurantId,
+                    });
+                    return;
+                  }
+                  if (item.communityId) {
+                    navigation.navigate("CommunityProfile", {
+                      communityId: item.communityId,
+                    });
+                  }
+                };
+                const disabled = isDishTry
+                  ? !item.restaurantId && !item.communityId
+                  : !item.restaurantId && !item.communityId;
 
-              const likeState = likes[item.id] ?? {
-                liked: false,
-                count: baseLikeCount(item.id),
-              };
+                const likeState = likes[item.id] ?? {
+                  liked: false,
+                  count: baseLikeCount(item.id),
+                };
 
-              return (
-                <View
-                  key={item.id}
-                  style={[
-                    styles.card,
-                    menuOpenId === item.id ? styles.cardMenuOpen : null,
-                  ]}
-                >
-                  <View style={styles.cardTop}>
+                return (
+                  <View
+                    key={item.id}
+                    style={[
+                      styles.card,
+                      menuOpenId === item.id ? styles.cardMenuOpen : null,
+                    ]}
+                  >
+                    <View style={styles.cardTop}>
+                      <Pressable
+                        onPress={() => {
+                          setMenuOpenId(null);
+                          onPressCard();
+                        }}
+                        disabled={disabled}
+                        style={styles.cardTopMain}
+                      >
+                        <View style={styles.avatarWrap}>
+                          <View
+                            style={[
+                              styles.avatar,
+                              item.kind === "own" && styles.avatarOwn,
+                            ]}
+                          >
+                            <Text style={styles.avatarText}>{initial}</Text>
+                          </View>
+                          {item.authorCountryCode || item.authorFlag ? (
+                            <View style={styles.flagBadge}>
+                              <CircularFlag
+                                countryCode={item.authorCountryCode}
+                                flag={item.authorFlag ?? undefined}
+                                size={AVATAR_FLAG}
+                              />
+                            </View>
+                          ) : null}
+                        </View>
+                        <View style={styles.cardMeta}>
+                          {isStamp ? (
+                            <Text style={styles.headline}>
+                              <Text style={styles.author}>{displayName}</Text>
+                              <Text style={styles.verb}> stamped </Text>
+                              {placeFlag}
+                              <Text style={styles.placeName}>
+                                {item.communityName ?? "a place"}
+                              </Text>
+                            </Text>
+                          ) : isDishTry ? (
+                            <Text style={styles.headline}>
+                              <Text style={styles.author}>{displayName}</Text>
+                              <Text style={styles.verb}> tried </Text>
+                              <Text style={styles.placeName}>
+                                {item.dishName ?? "a dish"}
+                              </Text>
+                              {venueLabel ? (
+                                <>
+                                  <Text style={styles.verb}> at </Text>
+                                  {placeFlag}
+                                  <Text style={styles.placeName}>
+                                    {venueLabel}
+                                  </Text>
+                                </>
+                              ) : null}
+                            </Text>
+                          ) : checkedIn ? (
+                            <Text style={styles.headline}>
+                              <Text style={styles.author}>{displayName}</Text>
+                              <Text style={styles.verb}> at </Text>
+                              {placeFlag}
+                              <Text style={styles.placeName}>{placeLabel}</Text>
+                            </Text>
+                          ) : (
+                            <Text style={styles.author}>{displayName}</Text>
+                          )}
+                          <Text style={styles.time}>
+                            {formatRelativeTime(item.createdAt)}
+                          </Text>
+                        </View>
+                      </Pressable>
+                      {item.kind === "own" && item.activity === "post" ? (
+                        <View style={styles.cardMenuWrap}>
+                          <IconButton
+                            onPress={() =>
+                              setMenuOpenId((id) =>
+                                id === item.id ? null : item.id,
+                              )
+                            }
+                            hitSlop={10}
+                            style={styles.cardMenuBtn}
+                            accessibilityLabel="Post options"
+                          >
+                            <IconEllipsisV size={20} color={colors.gray} />
+                          </IconButton>
+                          {menuOpenId === item.id ? (
+                            <View style={styles.cardDropdown}>
+                              <Pressable
+                                style={styles.cardDropdownItem}
+                                onPress={() => openEditPost(item)}
+                                accessibilityRole="button"
+                                accessibilityLabel="Edit moment"
+                              >
+                                <Text style={styles.cardDropdownText}>
+                                  Edit
+                                </Text>
+                              </Pressable>
+                              <View style={styles.cardDropdownDivider} />
+                              <Pressable
+                                style={styles.cardDropdownItem}
+                                onPress={() => onDeleteOwnPost(item)}
+                                accessibilityRole="button"
+                                accessibilityLabel="Delete moment"
+                              >
+                                <Text
+                                  style={[
+                                    styles.cardDropdownText,
+                                    styles.cardDropdownDanger,
+                                  ]}
+                                >
+                                  Delete
+                                </Text>
+                              </Pressable>
+                            </View>
+                          ) : null}
+                        </View>
+                      ) : null}
+                    </View>
                     <Pressable
                       onPress={() => {
                         setMenuOpenId(null);
                         onPressCard();
                       }}
                       disabled={disabled}
-                      style={styles.cardTopMain}
+                      style={styles.cardPress}
                     >
-                      <View style={styles.avatarWrap}>
-                        <View
+                      {item.note ? (
+                        <Text style={styles.note}>
+                          {cleanMomentNote(item.note)}
+                        </Text>
+                      ) : null}
+                      {(() => {
+                        const urls = item.photoUrls?.length
+                          ? item.photoUrls
+                          : item.photoUrl
+                            ? [item.photoUrl]
+                            : [];
+                        return urls.length ? (
+                          <MomentPhotos urls={urls} indent={AVATAR + 9} />
+                        ) : null;
+                      })()}
+                    </Pressable>
+                    <View style={styles.cardActions}>
+                      <Pressable
+                        onPress={() => void onToggleLike(item.id)}
+                        hitSlop={8}
+                        style={({ pressed }) => [
+                          styles.likeBtn,
+                          pressed && styles.likeBtnPressed,
+                        ]}
+                        accessibilityRole="button"
+                        accessibilityLabel={
+                          likeState.liked ? "Unlike moment" : "Like moment"
+                        }
+                        accessibilityState={{ selected: likeState.liked }}
+                      >
+                        {likeState.liked ? (
+                          <IconHeartFilled size={18} color={colors.heart} />
+                        ) : (
+                          <IconHeart size={18} color={colors.gray} />
+                        )}
+                        <Text
                           style={[
-                            styles.avatar,
-                            item.kind === "own" && styles.avatarOwn,
+                            styles.likeCount,
+                            likeState.liked && styles.likeCountActive,
                           ]}
                         >
-                          <Text style={styles.avatarText}>{initial}</Text>
-                        </View>
-                        {item.authorCountryCode || item.authorFlag ? (
-                          <View style={styles.flagBadge}>
-                            <CircularFlag
-                              countryCode={item.authorCountryCode}
-                              flag={item.authorFlag ?? undefined}
-                              size={AVATAR_FLAG}
-                            />
-                          </View>
-                        ) : null}
-                      </View>
-                      <View style={styles.cardMeta}>
-                        {isStamp ? (
-                          <Text style={styles.headline}>
-                            <Text style={styles.author}>{displayName}</Text>
-                            <Text style={styles.verb}> stamped </Text>
-                            {placeFlag}
-                            <Text style={styles.placeName}>
-                              {item.communityName ?? "a place"}
-                            </Text>
-                          </Text>
-                        ) : isDishTry ? (
-                          <Text style={styles.headline}>
-                            <Text style={styles.author}>{displayName}</Text>
-                            <Text style={styles.verb}> tried </Text>
-                            <Text style={styles.placeName}>
-                              {item.dishName ?? "a dish"}
-                            </Text>
-                            {venueLabel ? (
-                              <>
-                                <Text style={styles.verb}> at </Text>
-                                {placeFlag}
-                                <Text style={styles.placeName}>
-                                  {venueLabel}
-                                </Text>
-                              </>
-                            ) : null}
-                          </Text>
-                        ) : checkedIn ? (
-                          <Text style={styles.headline}>
-                            <Text style={styles.author}>{displayName}</Text>
-                            <Text style={styles.verb}> at </Text>
-                            {placeFlag}
-                            <Text style={styles.placeName}>{placeLabel}</Text>
-                          </Text>
-                        ) : (
-                          <Text style={styles.author}>{displayName}</Text>
-                        )}
-                        <Text style={styles.time}>
-                          {formatRelativeTime(item.createdAt)}
+                          {likeState.count}
                         </Text>
-                      </View>
-                    </Pressable>
-                    {item.kind === "own" && item.activity === "post" ? (
-                      <View style={styles.cardMenuWrap}>
-                        <Pressable
-                          onPress={() =>
-                            setMenuOpenId((id) =>
-                              id === item.id ? null : item.id,
-                            )
-                          }
-                          hitSlop={10}
-                          style={styles.cardMenuBtn}
-                          accessibilityRole="button"
-                          accessibilityLabel="Moment options"
-                          accessibilityState={{
-                            expanded: menuOpenId === item.id,
-                          }}
-                        >
-                          <IconEllipsisV size={20} color={colors.gray} />
-                        </Pressable>
-                        {menuOpenId === item.id ? (
-                          <View style={styles.cardDropdown}>
-                            <Pressable
-                              style={styles.cardDropdownItem}
-                              onPress={() => openEditPost(item)}
-                              accessibilityRole="button"
-                              accessibilityLabel="Edit moment"
-                            >
-                              <Text style={styles.cardDropdownText}>Edit</Text>
-                            </Pressable>
-                            <View style={styles.cardDropdownDivider} />
-                            <Pressable
-                              style={styles.cardDropdownItem}
-                              onPress={() => onDeleteOwnPost(item)}
-                              accessibilityRole="button"
-                              accessibilityLabel="Delete moment"
-                            >
-                              <Text
-                                style={[
-                                  styles.cardDropdownText,
-                                  styles.cardDropdownDanger,
-                                ]}
-                              >
-                                Delete
-                              </Text>
-                            </Pressable>
-                          </View>
-                        ) : null}
-                      </View>
-                    ) : null}
+                      </Pressable>
+                    </View>
                   </View>
-                  <Pressable
-                    onPress={() => {
-                      setMenuOpenId(null);
-                      onPressCard();
-                    }}
-                    disabled={disabled}
-                    style={styles.cardPress}
-                  >
-                    {item.note ? (
-                      <Text style={styles.note}>
-                        {cleanMomentNote(item.note)}
-                      </Text>
-                    ) : null}
-                    {(() => {
-                      const urls = item.photoUrls?.length
-                        ? item.photoUrls
-                        : item.photoUrl
-                          ? [item.photoUrl]
-                          : [];
-                      return urls.length ? (
-                        <MomentPhotos urls={urls} indent={AVATAR + 9} />
-                      ) : null;
-                    })()}
-                  </Pressable>
-                  <View style={styles.cardActions}>
-                    <Pressable
-                      onPress={() => void onToggleLike(item.id)}
-                      hitSlop={8}
-                      style={({ pressed }) => [
-                        styles.likeBtn,
-                        pressed && styles.likeBtnPressed,
-                      ]}
-                      accessibilityRole="button"
-                      accessibilityLabel={
-                        likeState.liked ? "Unlike moment" : "Like moment"
-                      }
-                      accessibilityState={{ selected: likeState.liked }}
-                    >
-                      {likeState.liked ? (
-                        <IconHeartFilled size={18} color={colors.heart} />
-                      ) : (
-                        <IconHeart size={18} color={colors.gray} />
-                      )}
-                      <Text
-                        style={[
-                          styles.likeCount,
-                          likeState.liked && styles.likeCountActive,
-                        ]}
-                      >
-                        {likeState.count}
-                      </Text>
-                    </Pressable>
-                  </View>
-                </View>
-              );
-            })}
-          </>
-        )}
-      </ScrollView>
+                );
+              })}
+            </>
+          )}
+        </ScrollView>
+      </SafeAreaView>
 
-      <Modal
-        visible={composeOpen}
-        animationType="slide"
-        presentationStyle="pageSheet"
-        onRequestClose={() => setComposeOpen(false)}
-      >
-        <SafeAreaView style={styles.modalSafe}>
+      <ScreenOverlay visible={composeOpen}>
+        <SafeAreaView style={styles.modalSafe} edges={["top", "bottom"]}>
           <View style={styles.modalHeader}>
-            <Pressable
+            <IconButton
               onPress={() => {
                 setComposeOpen(false);
                 resetCompose();
               }}
-              hitSlop={8}
               accessibilityLabel="Close"
             >
               <IconX size={22} color={colors.ink} />
-            </Pressable>
+            </IconButton>
             <Text style={styles.modalTitle}>
               {editingId ? "Edit moment" : "New moment"}
             </Text>
@@ -1197,12 +1188,16 @@ export function MomentsScreen() {
             />
           </View>
         </SafeAreaView>
-      </Modal>
-    </SafeAreaView>
+      </ScreenOverlay>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
   safe: {
     flex: 1,
     backgroundColor: colors.background,
@@ -1215,6 +1210,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 12,
+    paddingHorizontal: 20,
     marginTop: 8,
     marginBottom: 16,
   },
@@ -1223,24 +1219,28 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: typography.display,
-    fontSize: 26,
+    fontSize: 34,
+    lineHeight: 38,
+    letterSpacing: -0.6,
     color: colors.ink,
   },
   subtitle: {
     fontFamily: typography.body,
-    fontSize: 13,
-    color: colors.gray,
+    fontSize: 14,
+    color: colors.muted,
     marginTop: 4,
-    lineHeight: 18,
+    lineHeight: 20,
   },
   addBtn: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: colors.forest,
+    backgroundColor: colors.ink,
     alignItems: "center",
     justifyContent: "center",
     marginTop: 2,
+    flexShrink: 0,
+    zIndex: 2,
   },
   card: {
     backgroundColor: colors.background,

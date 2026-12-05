@@ -20,11 +20,13 @@ import {
 } from "../data/ethnicityFlags";
 import { IconArrowsMaximize, IconX } from "../icons";
 import { displayDescription, displayNeighborhood } from "../lib/communityCopy";
+import { toUserFacingError } from "../lib/userFacingError";
 import { colors, radii, typography } from "../theme";
 import { Chip } from "./Chip";
 import { EnclaveDetailMap } from "./EnclaveDetailMap";
 import { FavoriteHeart } from "./FavoriteHeart";
 import { FavoriteThumb } from "./FavoriteThumb";
+import { IconButton } from "./IconButton";
 import { ListRow } from "./ListRow";
 import { PassportStampButton } from "./PassportStampButton";
 import { PriceRatingRow } from "./PriceRatingRow";
@@ -192,7 +194,7 @@ export function CommunityDetailSheet({
       })
       .catch((err) => {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Failed to load");
+          setError(toUserFacingError(err, "Failed to load"));
         }
       })
       .finally(() => {
@@ -276,15 +278,13 @@ export function CommunityDetailSheet({
             <PassportStampButton communityId={community.id} size={20} compact />
           </View>
         ) : null}
-        <Pressable
+        <IconButton
           style={styles.closeBtn}
           onPress={dismiss}
-          hitSlop={8}
-          accessibilityRole="button"
           accessibilityLabel="Close community details"
         >
           <IconX size={16} color={colors.ink} />
-        </Pressable>
+        </IconButton>
       </View>
 
       {loading ? (

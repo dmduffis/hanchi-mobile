@@ -1,31 +1,74 @@
+/**
+ * Design tokens — Illustrative Editorial Minimalism (Paper → app).
+ * Interface stays quiet/white; pigments are for cultural accents only.
+ */
+
 export const colors = {
-  /** Primary interactive (chips, CTAs, active tabs). */
-  forest: "#7C3AED",
-  forestDark: "#5B21B6",
-  gold: "#F9BF30",
-  goldText: "#1A1A2E",
-  /** Favorites — restrained warm red, less candy than palette rose. */
-  heart: "#C84B4B",
-  /** Playful accent kept for rare highlights (not primary UI). */
-  accent: "#F6643C",
-  blue: "#0057A6",
   background: "#FFFFFF",
-  surface: "#F5F5F7",
-  ink: "#1A1A2E",
-  gray: "#6B7280",
-  grayLight: "#9CA3AF",
-  border: "#E8E8ED",
+  surface: "#F8F8F8",
+  tertiary: "#F0F0F0",
+  ink: "#222222",
+  muted: "#666666",
+  mutedLight: "#757575",
+  border: "#E5E5E5",
   white: "#FFFFFF",
+  primary: "#222222",
+  primaryDark: "#000000",
+
+  /** Food / neighborhood pigments (accents, not chrome). */
+  kola: "#C24B2A",
+  paprika: "#C24B2A",
+  ochre: "#D9A12B",
+  gold: "#D9A12B",
+  goldText: "#222222",
+  tangerine: "#ED923E",
+  indigo: "#2A3EB1",
+  navy: "#2A3EB1",
+  ultramarine: "#2A3EB1",
+  palm: "#2F6B4F",
+  teal: "#2F6B4F",
+  basil: "#2F6B4F",
+  matcha: "#749B60",
+  guava: "#E58FA4",
+  ube: "#A08ACB",
+  coral: "#E36B55",
+
+  map: "#F8F8F8",
+  mapWater: "#EEF2F5",
+  pulse: "#2A3EB1",
+
+  /** Semantic */
+  heart: "#C24B2A",
+  accent: "#C24B2A",
+  blue: "#2A3EB1",
+
+  /**
+   * Legacy aliases — previously purple forest CTAs.
+   * Mapped to ink so existing screens pick up editorial chrome.
+   */
+  forest: "#222222",
+  forestDark: "#000000",
+
+  /** Splash plate (brand asset); not part of UI chrome. */
+  splash: "#7C3AED",
+
+  gray: "#666666",
+  grayLight: "#757575",
 };
 
+/** Single family, three weights — Regular / Medium / Bold. */
 export const typography = {
-  display: "Poppins_700Bold",
-  body: "Poppins_400Regular",
-  bodyMedium: "Poppins_500Medium",
-  bodySemibold: "Poppins_600SemiBold",
+  display: "PlusJakartaSans_700Bold",
+  bodyBold: "PlusJakartaSans_700Bold",
+  bodySemibold: "PlusJakartaSans_700Bold",
+  bodyMedium: "PlusJakartaSans_500Medium",
+  body: "PlusJakartaSans_400Regular",
+  /** Meta / uppercase labels (same family; use letterSpacing). */
+  mono: "PlusJakartaSans_500Medium",
+  monoRegular: "PlusJakartaSans_400Regular",
 };
 
-/** Restaurant / place names in list rows (search, favorites, profile Food, sheets). */
+/** Restaurant / place names in list rows. */
 export const listTitle = {
   fontFamily: typography.bodySemibold,
   fontSize: 16,
@@ -41,8 +84,28 @@ export const spacing = {
 };
 
 export const radii = {
-  sm: 10,
-  md: 14,
-  lg: 20,
+  sm: 6,
+  md: 10,
+  lg: 14,
   full: 999,
 };
+
+const PIGMENTS = [
+  colors.kola,
+  colors.ochre,
+  colors.indigo,
+  colors.palm,
+  colors.tangerine,
+  colors.guava,
+  colors.ube,
+  colors.matcha,
+] as const;
+
+/** Stable pigment pick for cultural accents (chips, badges) — not illustrations. */
+export function pigmentForKey(key: string): string {
+  let hash = 0;
+  for (let i = 0; i < key.length; i += 1) {
+    hash = (hash * 31 + key.charCodeAt(i)) | 0;
+  }
+  return PIGMENTS[Math.abs(hash) % PIGMENTS.length];
+}

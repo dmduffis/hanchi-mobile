@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
-  Image,
   KeyboardAvoidingView,
   Linking,
   Platform,
@@ -24,31 +23,30 @@ import Animated, {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useAuth } from "../auth/AuthContext";
-import { AuthCurlPattern } from "../components/AuthCurlPattern";
 import { Stamp } from "../components";
+import { AuthCurlPattern } from "../components/AuthCurlPattern";
 import { getCommunityCountryCode } from "../data/communityFlags";
 import { isSupabaseConfigured } from "../lib/supabase";
-import { colors, radii, typography } from "../theme";
+import { toUserFacingError } from "../lib/userFacingError";
+import { colors, typography } from "../theme";
 
 type Mode = "signIn" | "signUp";
 
 const AUTH = {
-  cream: "#F6F0E6",
-  ink: "#141414",
-  muted: "#8A847A",
-  /** Warm underpaint for auth field (pattern sits on top at low opacity). */
-  field: "#F6F0E6",
+  ink: colors.ink,
+  muted: colors.mutedLight,
+  field: colors.background,
+  surface: colors.surface,
+  border: colors.border,
+  accent: colors.kola,
 };
 
-/**
- * From the board palette (#FD5F00, #FFD8C5, #6025E1, #0C2972, #E4F4F4).
- * Soft mint deepened from #E4F4F4 so it still reads as ink.
- */
+/** Cultural stamp fan — pigment accents only (no decorative illustrations). */
 const FAN = [
   {
     communityId: "little-guyana-queens",
     name: "Little Guyana",
-    ink: "#6025E1",
+    ink: colors.ochre,
     tilt: -12,
     x: -56,
     y: 18,
@@ -57,7 +55,7 @@ const FAN = [
   {
     communityId: "chinatown-flushing",
     name: "Chinatown · Flushing",
-    ink: "#FD5F00",
+    ink: colors.kola,
     tilt: 10,
     x: 56,
     y: 14,
@@ -66,7 +64,7 @@ const FAN = [
   {
     communityId: "koreatown-manhattan",
     name: "Koreatown",
-    ink: "#2A8A8A",
+    ink: colors.indigo,
     tilt: -2,
     x: 0,
     y: 0,
@@ -174,7 +172,7 @@ export function AuthScreen() {
       await resendSignupEmail(trimmedEmail);
       setInfo("Confirmation email sent again.");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn’t resend email");
+      setError(toUserFacingError(e, "Couldn’t resend email"));
     } finally {
       setBusy(false);
     }
@@ -210,7 +208,7 @@ export function AuthScreen() {
         }
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Authentication failed");
+      setError(toUserFacingError(e, "Authentication failed"));
     } finally {
       setBusy(false);
     }
@@ -244,12 +242,9 @@ export function AuthScreen() {
                 </View>
 
                 <View style={styles.heroCopy}>
-                  <Image
-                    source={require("../../assets/images/hanchi-wordmark-purple.png")}
-                    style={styles.wordmark}
-                    resizeMode="contain"
-                    accessibilityLabel="Hanchi"
-                  />
+                  <Text style={styles.wordmarkText} accessibilityRole="header">
+                    Hanchi
+                  </Text>
                   <Text style={styles.tagline}>Every alley holds a story.</Text>
                 </View>
               </View>
@@ -257,9 +252,7 @@ export function AuthScreen() {
               <View style={styles.formSheet}>
                 {!configured ? (
                   <Text style={styles.error}>
-                    Add EXPO_PUBLIC_SUPABASE_URL and
-                    EXPO_PUBLIC_SUPABASE_ANON_KEY to your .env, then restart
-                    Expo.
+                    Sign-in is currently unavailable. Please try again later.
                   </Text>
                 ) : awaitingEmailConfirm ? (
                   <View style={styles.form}>
@@ -293,10 +286,7 @@ export function AuthScreen() {
                     >
                       {busy ? (
                         <View style={styles.switchBusy}>
-                          <ActivityIndicator
-                            color={colors.forest}
-                            size="small"
-                          />
+                          <ActivityIndicator color={AUTH.accent} size="small" />
                           <Text style={styles.switchText}>Sending email…</Text>
                         </View>
                       ) : (
@@ -442,46 +432,41 @@ const styles = StyleSheet.create({
   },
   fanItem: {
     position: "absolute",
-    shadowColor: "#1A1A2E",
-    shadowOpacity: 0.16,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 6,
   },
   heroCopy: {
     alignItems: "center",
     paddingHorizontal: 28,
-    marginTop: 20,
+    marginTop: 16,
     paddingTop: 6,
     zIndex: 2,
     overflow: "visible",
   },
-  wordmark: {
-    width: 260,
-    height: 96,
+  wordmarkText: {
+    fontFamily: typography.display,
+    fontSize: 40,
+    letterSpacing: -0.8,
+    color: AUTH.ink,
+    textAlign: "center",
   },
   tagline: {
-    marginTop: 2,
+    marginTop: 4,
     maxWidth: 280,
     fontFamily: typography.bodyMedium,
     fontSize: 15,
     lineHeight: 20,
-    color: colors.forestDark,
+    color: AUTH.muted,
     textAlign: "center",
   },
   formSheet: {
-    marginHorizontal: 16,
+    marginHorizontal: 20,
     marginTop: 8,
     backgroundColor: colors.white,
-    borderRadius: 28,
-    paddingHorizontal: 22,
-    paddingTop: 22,
-    paddingBottom: 14,
-    shadowColor: "#1A1A2E",
-    shadowOpacity: 0.1,
-    shadowRadius: 20,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 8,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: AUTH.border,
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 12,
   },
   form: {
     gap: 12,
@@ -502,13 +487,13 @@ const styles = StyleSheet.create({
   },
   confirmEmail: {
     fontFamily: typography.bodySemibold,
-    color: colors.forestDark,
+    color: AUTH.ink,
   },
   input: {
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    borderRadius: radii.md,
+    borderColor: AUTH.border,
+    backgroundColor: AUTH.surface,
+    borderRadius: 10,
     paddingHorizontal: 16,
     paddingVertical: 14,
     fontFamily: typography.body,
@@ -517,8 +502,8 @@ const styles = StyleSheet.create({
   },
   cta: {
     marginTop: 4,
-    backgroundColor: colors.forest,
-    borderRadius: radii.full,
+    backgroundColor: AUTH.ink,
+    borderRadius: 10,
     paddingVertical: 16,
     alignItems: "center",
   },
@@ -547,7 +532,7 @@ const styles = StyleSheet.create({
   switchText: {
     fontFamily: typography.bodyMedium,
     fontSize: 14,
-    color: colors.forest,
+    color: AUTH.accent,
   },
   error: {
     fontFamily: typography.body,
@@ -557,6 +542,6 @@ const styles = StyleSheet.create({
   info: {
     fontFamily: typography.body,
     fontSize: 14,
-    color: colors.forestDark,
+    color: AUTH.ink,
   },
 });

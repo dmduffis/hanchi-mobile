@@ -71,38 +71,40 @@ export function CultureMultiSelect({
 
   return (
     <View>
+      {selected.length > 0 ? (
+        <View style={styles.selectedRow}>
+          {selected.map((culture) => (
+            <Pressable
+              key={culture.id}
+              onPress={() => remove(culture.id)}
+              style={styles.selectedPill}
+              hitSlop={4}
+              accessibilityRole="button"
+              accessibilityLabel={`Remove ${culture.label}`}
+            >
+              <CircularFlag
+                countryCode={culture.countryCode}
+                flag={culture.flag}
+                size={20}
+              />
+              <Text style={styles.selectedPillLabel}>{culture.label}</Text>
+              <IconX size={14} color={colors.gray} />
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
       <Pressable
         onPress={() => setOpen(true)}
         style={({ pressed }) => [
           styles.trigger,
           pressed && styles.triggerPressed,
         ]}
+        accessibilityRole="button"
+        accessibilityLabel="Choose cultures"
       >
-        {selected.length === 0 ? (
-          <Text style={styles.placeholder}>{placeholder}</Text>
-        ) : (
-          <View style={styles.selectedRow}>
-            {selected.map((culture) => (
-              <Pressable
-                key={culture.id}
-                onPress={(e) => {
-                  e.stopPropagation?.();
-                  remove(culture.id);
-                }}
-                style={styles.selectedPill}
-                hitSlop={4}
-              >
-                <CircularFlag
-                  countryCode={culture.countryCode}
-                  flag={culture.flag}
-                  size={20}
-                />
-                <Text style={styles.selectedPillLabel}>{culture.label}</Text>
-                <IconX size={14} color={colors.gray} />
-              </Pressable>
-            ))}
-          </View>
-        )}
+        <Text style={styles.placeholder}>
+          {selected.length === 0 ? placeholder : "Add or change"}
+        </Text>
         {open ? (
           <IconChevronUp size={20} color={colors.gray} />
         ) : (
@@ -116,7 +118,7 @@ export function CultureMultiSelect({
       <Modal
         visible={open}
         animationType="slide"
-        presentationStyle="pageSheet"
+        presentationStyle="fullScreen"
         onRequestClose={close}
       >
         <SafeAreaView style={styles.sheet} edges={["top", "bottom"]}>
@@ -225,10 +227,10 @@ const styles = StyleSheet.create({
     color: colors.gray,
   },
   selectedRow: {
-    flex: 1,
     flexDirection: "row",
     flexWrap: "wrap",
     gap: 8,
+    marginBottom: 10,
   },
   selectedPill: {
     flexDirection: "row",

@@ -2,8 +2,8 @@ import { LinearGradient } from "expo-linear-gradient";
 import { Image, StyleSheet, View } from "react-native";
 
 /**
- * Curl wallpaper under auth — strongest at the top, fades out
- * before the Hanchi wordmark so stamps + logo stay clear.
+ * Soft print texture under auth — stays near-invisible so the white
+ * gallery ground and pigment stamps remain the focus.
  */
 export function AuthCurlPattern() {
   return (
@@ -18,17 +18,14 @@ export function AuthCurlPattern() {
         style={styles.image}
         resizeMode="cover"
       />
-      {/* Longer falloff — pattern still readable into the mid-screen / logo band */}
       <LinearGradient
         colors={[
-          "rgba(246, 240, 230, 0.05)",
-          "rgba(246, 240, 230, 0.28)",
-          "rgba(246, 240, 230, 0.55)",
-          "rgba(246, 240, 230, 0.82)",
-          "rgba(246, 240, 230, 0.96)",
-          "#F6F0E6",
+          "rgba(255, 255, 255, 0.72)",
+          "rgba(255, 255, 255, 0.88)",
+          "rgba(255, 255, 255, 0.96)",
+          "#FFFFFF",
         ]}
-        locations={[0, 0.22, 0.4, 0.55, 0.7, 0.88]}
+        locations={[0, 0.35, 0.62, 0.88]}
         style={StyleSheet.absoluteFill}
       />
     </View>
@@ -48,7 +45,6 @@ const styles = StyleSheet.create({
   image: {
     width: "100%",
     height: "100%",
-    // Stronger at the top band; gradient handles fade toward logo
-    opacity: 0.62,
+    opacity: 0.12,
   },
 });

@@ -1,6 +1,6 @@
 import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
-import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { CompositeNavigationProp } from "@react-navigation/native";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useCallback, useState } from "react";
 import {
@@ -25,12 +25,14 @@ import {
   Badge,
   CircularFlag,
   CultureMultiSelect,
+  HeaderIconButton,
   PrimaryButton,
+  ScreenOverlay,
   Stamp,
 } from "../components";
 import { AchievementBadgeTile } from "../components/AchievementBadgeTile";
-import { mockBadges } from "../data/mockBadges";
 import { METRO_PRESETS } from "../data/mapDefaults";
+import { mockBadges } from "../data/mockBadges";
 import {
   cultureCountryCode,
   cultureFlag,
@@ -51,12 +53,13 @@ import {
 } from "../icons";
 import {
   getProfileBio,
-  setProfileBio,
   getShowLocationOnProfile,
+  setProfileBio,
   setShowLocationOnProfile,
 } from "../lib/profileBio";
 import { sortStampsNewestFirst, stampToCard } from "../lib/stampDisplay";
 import { pickPhoto, uploadLocalPhoto } from "../lib/uploadPhoto";
+import { toUserFacingError } from "../lib/userFacingError";
 import {
   getSavedLocationInfo,
   resolveMapRegion,
@@ -183,7 +186,7 @@ export function ProfileScreen() {
       setUser(updated);
       setEditOpen(false);
     } catch (e) {
-      setEditError(e instanceof Error ? e.message : "Couldn’t save");
+      setEditError(toUserFacingError(e, "Couldn’t save"));
     } finally {
       setSaving(false);
     }
@@ -296,7 +299,7 @@ export function ProfileScreen() {
             } catch (e) {
               Alert.alert(
                 "Couldn’t sign out",
-                e instanceof Error ? e.message : "Try again",
+                toUserFacingError(e, "Try again"),
               );
             } finally {
               setSigningOut(false);
@@ -342,7 +345,7 @@ export function ProfileScreen() {
             } catch (e) {
               Alert.alert(
                 "Couldn’t update photo",
-                e instanceof Error ? e.message : "Try again",
+                toUserFacingError(e, "Try again"),
               );
             } finally {
               setAvatarBusy(false);
@@ -355,346 +358,347 @@ export function ProfileScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safe} edges={["top"]}>
-      <ScrollView
-        contentContainerStyle={styles.scroll}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Top actions */}
-        <View style={styles.topBar}>
-          {publicPreview ? (
-            <Pressable
-              onPress={() => setPublicPreview(false)}
-              hitSlop={8}
-              style={styles.previewBanner}
-            >
-              <Text style={styles.previewBannerText}>
-                Viewing as others · Done
-              </Text>
-            </Pressable>
-          ) : (
-            <View style={{ flex: 1 }} />
-          )}
-          {isOwnProfile ? (
-            <Pressable
-              onPress={() => setSettingsOpen(true)}
-              hitSlop={10}
-              style={styles.settingsBtn}
-              accessibilityRole="button"
-              accessibilityLabel="Settings"
-            >
-              <IconSetting size={22} color={colors.ink} />
-            </Pressable>
-          ) : (
-            <View style={styles.settingsBtn} />
-          )}
-        </View>
-
-        {/* Header */}
-        <View style={styles.headerRow}>
-          <Pressable
-            style={styles.avatarWrap}
-            onPress={isOwnProfile ? onChangeAvatar : undefined}
-            disabled={!isOwnProfile || avatarBusy}
-            accessibilityRole={isOwnProfile ? "button" : undefined}
-            accessibilityLabel={
-              isOwnProfile ? "Change profile photo" : undefined
-            }
-          >
-            {avatarUrl ? (
-              <Image source={{ uri: avatarUrl }} style={styles.avatarImage} />
-            ) : (
-              <View style={styles.avatar}>
-                <Text style={styles.avatarText}>{initial}</Text>
-              </View>
-            )}
-            {avatarBusy ? (
-              <View style={styles.avatarBusy}>
-                <ActivityIndicator color={colors.white} />
-              </View>
-            ) : null}
-          </Pressable>
-
-          <Pressable
-            style={styles.headerMeta}
-            onPress={isOwnProfile ? openEdit : undefined}
-            disabled={!isOwnProfile}
-            accessibilityRole={isOwnProfile ? "button" : undefined}
-            accessibilityLabel={
-              isOwnProfile ? "Edit profile preferences" : undefined
-            }
-          >
-            <View style={styles.nameRow}>
-              <Text style={styles.name} numberOfLines={1}>
-                {displayName}
-              </Text>
-              <Badge label="Explorer" variant="gold" />
-              {isOwnProfile ? (
-                <IconChevronRight size={18} color={colors.grayLight} />
-              ) : null}
-            </View>
-
-            {cultures.length > 0 ? (
-              <View style={styles.cultureRowCompact}>
-                {cultures.map((slug) => (
-                  <CircularFlag
-                    key={slug}
-                    countryCode={cultureCountryCode(slug)}
-                    flag={cultureFlag(slug)}
-                    size={22}
-                  />
-                ))}
-              </View>
-            ) : isOwnProfile ? (
-              <Text style={styles.mutedPrompt}>Add your cultures</Text>
-            ) : null}
-
-            <Pressable
-              style={styles.locationLine}
-              onPress={() => {
-                if (!isOwnProfile) return;
-                if (showLocationOnProfile) {
-                  setLocationOpen(true);
-                } else {
-                  setSettingsOpen(true);
-                }
-              }}
-              disabled={!isOwnProfile}
-              hitSlop={4}
-              accessibilityLabel={
-                showLocationOnProfile
-                  ? `Location ${publicLocationLine}`
-                  : "Location hidden on profile"
-              }
-            >
-              <IconMapPin
-                size={13}
-                color={
-                  showLocationOnProfile && locationInfo
-                    ? colors.gray
-                    : colors.grayLight
-                }
-              />
-              <Text
-                style={[
-                  styles.locationText,
-                  (!showLocationOnProfile || !locationInfo) &&
-                    styles.locationTextTemplate,
-                ]}
-                numberOfLines={1}
-              >
-                {publicLocationLine}
-              </Text>
-              {isOwnProfile && showLocationOnProfile ? (
-                <Text style={styles.editLinkSmall}>Edit</Text>
-              ) : null}
-            </Pressable>
-          </Pressable>
-        </View>
-
-        {/* About — hidden entirely for visitors when empty */}
-        {showAboutSection ? (
-          <View style={styles.block}>
-            <View style={styles.sectionHeader}>
-              <Text style={styles.sectionEyebrow}>ABOUT</Text>
-              {isOwnProfile ? (
-                <Pressable onPress={openBio} hitSlop={8}>
-                  <Text style={styles.editLink}>{hasBio ? "Edit" : "Add"}</Text>
-                </Pressable>
-              ) : (
-                <View />
-              )}
-            </View>
-            {hasBio ? (
+    <View style={styles.root}>
+      <SafeAreaView style={styles.safe} edges={["top"]}>
+        <ScrollView
+          contentContainerStyle={styles.scroll}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          {/* Top actions */}
+          <View style={styles.topBar}>
+            {publicPreview ? (
               <Pressable
-                onPress={isOwnProfile ? openBio : undefined}
-                disabled={!isOwnProfile}
+                onPress={() => setPublicPreview(false)}
+                hitSlop={8}
+                style={styles.previewBanner}
               >
-                <Text style={styles.bioText}>{bioText}</Text>
-              </Pressable>
-            ) : (
-              <Pressable onPress={openBio}>
-                <Text style={styles.mutedPrompt}>
-                  Write a short intro about yourself (optional)
+                <Text style={styles.previewBannerText}>
+                  Viewing as others · Done
                 </Text>
               </Pressable>
+            ) : (
+              <View style={{ flex: 1 }} />
+            )}
+            {isOwnProfile ? (
+              <HeaderIconButton
+                onPress={() => setSettingsOpen(true)}
+                style={styles.settingsBtn}
+                accessibilityLabel="Settings"
+              >
+                <IconSetting size={22} color={colors.ink} />
+              </HeaderIconButton>
+            ) : (
+              <View style={styles.settingsBtn} />
             )}
           </View>
-        ) : null}
 
-        {/* Passport | Moments */}
-        <View style={styles.segmented}>
-          <Pressable
-            style={[
-              styles.segment,
-              lowerTab === "passport" && styles.segmentActive,
-            ]}
-            onPress={() => setLowerTab("passport")}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: lowerTab === "passport" }}
-          >
-            <Text
-              style={[
-                styles.segmentLabel,
-                lowerTab === "passport" && styles.segmentLabelActive,
-              ]}
-            >
-              Passport{" "}
-              <Text
-                style={[
-                  styles.segmentCount,
-                  lowerTab === "passport" && styles.segmentCountActive,
-                ]}
-              >
-                {passportCount}
-              </Text>
-            </Text>
-          </Pressable>
-          <Pressable
-            style={[
-              styles.segment,
-              lowerTab === "moments" && styles.segmentActive,
-            ]}
-            onPress={() => setLowerTab("moments")}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: lowerTab === "moments" }}
-          >
-            <Text
-              style={[
-                styles.segmentLabel,
-                lowerTab === "moments" && styles.segmentLabelActive,
-              ]}
-            >
-              Moments{" "}
-              <Text
-                style={[
-                  styles.segmentCount,
-                  lowerTab === "moments" && styles.segmentCountActive,
-                ]}
-              >
-                {momentsCount}
-              </Text>
-            </Text>
-          </Pressable>
-        </View>
-
-        {lowerTab === "passport" ? (
-          <>
+          {/* Header */}
+          <View style={styles.headerRow}>
             <Pressable
-              style={styles.sectionHeader}
-              onPress={() => navigation.navigate("StampCollection")}
-              accessibilityRole="button"
-              accessibilityLabel="See all stamps"
+              style={styles.avatarWrap}
+              onPress={isOwnProfile ? onChangeAvatar : undefined}
+              disabled={!isOwnProfile || avatarBusy}
+              accessibilityRole={isOwnProfile ? "button" : undefined}
+              accessibilityLabel={
+                isOwnProfile ? "Change profile photo" : undefined
+              }
             >
-              <Text style={styles.sectionEyebrow}>STAMPS</Text>
-              <IconChevronRight size={20} color={colors.gray} />
+              {avatarUrl ? (
+                <Image source={{ uri: avatarUrl }} style={styles.avatarImage} />
+              ) : (
+                <View style={styles.avatar}>
+                  <Text style={styles.avatarText}>{initial}</Text>
+                </View>
+              )}
+              {avatarBusy ? (
+                <View style={styles.avatarBusy}>
+                  <ActivityIndicator color={colors.white} />
+                </View>
+              ) : null}
             </Pressable>
-            {previewStamps.length === 0 ? (
-              <Text style={styles.sectionEmpty}>
-                Visit communities and stamp them. They show here.
+
+            <Pressable
+              style={styles.headerMeta}
+              onPress={isOwnProfile ? openEdit : undefined}
+              disabled={!isOwnProfile}
+              accessibilityRole={isOwnProfile ? "button" : undefined}
+              accessibilityLabel={
+                isOwnProfile ? "Edit profile preferences" : undefined
+              }
+            >
+              <View style={styles.nameRow}>
+                <Text style={styles.name} numberOfLines={1}>
+                  {displayName}
+                </Text>
+                <Badge label="Explorer" variant="gold" />
+                {isOwnProfile ? (
+                  <IconChevronRight size={18} color={colors.grayLight} />
+                ) : null}
+              </View>
+
+              {cultures.length > 0 ? (
+                <View style={styles.cultureRowCompact}>
+                  {cultures.map((slug) => (
+                    <CircularFlag
+                      key={slug}
+                      countryCode={cultureCountryCode(slug)}
+                      flag={cultureFlag(slug)}
+                      size={22}
+                    />
+                  ))}
+                </View>
+              ) : isOwnProfile ? (
+                <Text style={styles.mutedPrompt}>Add your cultures</Text>
+              ) : null}
+
+              <Pressable
+                style={styles.locationLine}
+                onPress={() => {
+                  if (!isOwnProfile) return;
+                  if (showLocationOnProfile) {
+                    setLocationOpen(true);
+                  } else {
+                    setSettingsOpen(true);
+                  }
+                }}
+                disabled={!isOwnProfile}
+                hitSlop={4}
+                accessibilityLabel={
+                  showLocationOnProfile
+                    ? `Location ${publicLocationLine}`
+                    : "Location hidden on profile"
+                }
+              >
+                <IconMapPin
+                  size={13}
+                  color={
+                    showLocationOnProfile && locationInfo
+                      ? colors.gray
+                      : colors.grayLight
+                  }
+                />
+                <Text
+                  style={[
+                    styles.locationText,
+                    (!showLocationOnProfile || !locationInfo) &&
+                      styles.locationTextTemplate,
+                  ]}
+                  numberOfLines={1}
+                >
+                  {publicLocationLine}
+                </Text>
+                {isOwnProfile && showLocationOnProfile ? (
+                  <Text style={styles.editLinkSmall}>Edit</Text>
+                ) : null}
+              </Pressable>
+            </Pressable>
+          </View>
+
+          {/* About — hidden entirely for visitors when empty */}
+          {showAboutSection ? (
+            <View style={styles.block}>
+              <View style={styles.sectionHeader}>
+                <Text style={styles.sectionEyebrow}>ABOUT</Text>
+                {isOwnProfile ? (
+                  <Pressable onPress={openBio} hitSlop={8}>
+                    <Text style={styles.editLink}>
+                      {hasBio ? "Edit" : "Add"}
+                    </Text>
+                  </Pressable>
+                ) : (
+                  <View />
+                )}
+              </View>
+              {hasBio ? (
+                <Pressable
+                  onPress={isOwnProfile ? openBio : undefined}
+                  disabled={!isOwnProfile}
+                >
+                  <Text style={styles.bioText}>{bioText}</Text>
+                </Pressable>
+              ) : (
+                <Pressable onPress={openBio}>
+                  <Text style={styles.mutedPrompt}>
+                    Write a short intro about yourself (optional)
+                  </Text>
+                </Pressable>
+              )}
+            </View>
+          ) : null}
+
+          {/* Passport | Moments */}
+          <View style={styles.segmented}>
+            <Pressable
+              style={[
+                styles.segment,
+                lowerTab === "passport" && styles.segmentActive,
+              ]}
+              onPress={() => setLowerTab("passport")}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: lowerTab === "passport" }}
+            >
+              <Text
+                style={[
+                  styles.segmentLabel,
+                  lowerTab === "passport" && styles.segmentLabelActive,
+                ]}
+              >
+                Passport{" "}
+                <Text
+                  style={[
+                    styles.segmentCount,
+                    lowerTab === "passport" && styles.segmentCountActive,
+                  ]}
+                >
+                  {passportCount}
+                </Text>
               </Text>
-            ) : (
+            </Pressable>
+            <Pressable
+              style={[
+                styles.segment,
+                lowerTab === "moments" && styles.segmentActive,
+              ]}
+              onPress={() => setLowerTab("moments")}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: lowerTab === "moments" }}
+            >
+              <Text
+                style={[
+                  styles.segmentLabel,
+                  lowerTab === "moments" && styles.segmentLabelActive,
+                ]}
+              >
+                Moments{" "}
+                <Text
+                  style={[
+                    styles.segmentCount,
+                    lowerTab === "moments" && styles.segmentCountActive,
+                  ]}
+                >
+                  {momentsCount}
+                </Text>
+              </Text>
+            </Pressable>
+          </View>
+
+          {lowerTab === "passport" ? (
+            <>
+              <Pressable
+                style={styles.sectionHeader}
+                onPress={() => navigation.navigate("StampCollection")}
+                accessibilityRole="button"
+                accessibilityLabel="See all stamps"
+              >
+                <Text style={styles.sectionEyebrow}>STAMPS</Text>
+                <IconChevronRight size={20} color={colors.gray} />
+              </Pressable>
+              {previewStamps.length === 0 ? (
+                <Text style={styles.sectionEmpty}>
+                  Visit communities and stamp them. They show here.
+                </Text>
+              ) : (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.stampRow}
+                  style={styles.stampScroll}
+                >
+                  {previewStamps.map((stamp) => (
+                    <Stamp
+                      key={stamp.stampId}
+                      communityId={stamp.id}
+                      name={stamp.communityName}
+                      subtitle={stamp.subtitle}
+                      meta={stamp.meta}
+                      countryCode={stamp.countryCode}
+                      earned
+                      size="sm"
+                      onPress={() =>
+                        navigation.navigate("CommunityProfile", {
+                          communityId: stamp.id,
+                        })
+                      }
+                    />
+                  ))}
+                </ScrollView>
+              )}
+
+              <Pressable
+                style={[styles.sectionHeader, styles.sectionHeaderSpaced]}
+                onPress={() => navigation.navigate("BadgeCollection")}
+                accessibilityRole="button"
+                accessibilityLabel="See all badges"
+              >
+                <Text style={styles.sectionEyebrow}>BADGES</Text>
+                <IconChevronRight size={20} color={colors.gray} />
+              </Pressable>
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.stampRow}
-                style={styles.stampScroll}
+                contentContainerStyle={styles.badgeRow}
+                style={styles.badgeScroll}
               >
-                {previewStamps.map((stamp) => (
-                  <Stamp
-                    key={stamp.stampId}
-                    communityId={stamp.id}
-                    name={stamp.communityName}
-                    subtitle={stamp.subtitle}
-                    meta={stamp.meta}
-                    countryCode={stamp.countryCode}
-                    earned
-                    size="sm"
-                    onPress={() =>
-                      navigation.navigate("CommunityProfile", {
-                        communityId: stamp.id,
-                      })
-                    }
+                {previewBadges.map((badge) => (
+                  <AchievementBadgeTile
+                    key={badge.id}
+                    badge={badge}
+                    compact
+                    onPress={() => navigation.navigate("BadgeCollection")}
                   />
                 ))}
               </ScrollView>
-            )}
-
-            <Pressable
-              style={[styles.sectionHeader, styles.sectionHeaderSpaced]}
-              onPress={() => navigation.navigate("BadgeCollection")}
-              accessibilityRole="button"
-              accessibilityLabel="See all badges"
-            >
-              <Text style={styles.sectionEyebrow}>BADGES</Text>
-              <IconChevronRight size={20} color={colors.gray} />
-            </Pressable>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.badgeRow}
-              style={styles.badgeScroll}
-            >
-              {previewBadges.map((badge) => (
-                <AchievementBadgeTile
-                  key={badge.id}
-                  badge={badge}
-                  compact
-                  onPress={() => navigation.navigate("BadgeCollection")}
-                />
-              ))}
-            </ScrollView>
-          </>
-        ) : (
-          <>
-            <Pressable
-              style={styles.sectionHeader}
-              onPress={goMoments}
-              accessibilityRole="button"
-              accessibilityLabel="Open Moments tab"
-            >
-              <Text style={styles.sectionEyebrow}>YOUR MOMENTS</Text>
-              <IconChevronRight size={20} color={colors.gray} />
-            </Pressable>
-            {previewMoments.length === 0 ? (
-              <Pressable onPress={goMoments}>
-                <Text style={styles.sectionEmpty}>
-                  Notes from places you’ve been show up here and in Moments.
-                </Text>
+            </>
+          ) : (
+            <>
+              <Pressable
+                style={styles.sectionHeader}
+                onPress={goMoments}
+                accessibilityRole="button"
+                accessibilityLabel="Open Moments tab"
+              >
+                <Text style={styles.sectionEyebrow}>YOUR MOMENTS</Text>
+                <IconChevronRight size={20} color={colors.gray} />
               </Pressable>
-            ) : (
-              <View style={styles.momentsList}>
-                {previewMoments.map((entry) => (
-                  <Pressable
-                    key={entry.id}
-                    style={styles.momentCard}
-                    onPress={goMoments}
-                  >
-                    <Text style={styles.momentNote} numberOfLines={2}>
-                      {entry.note}
-                    </Text>
-                    <Text style={styles.momentMeta}>
-                      {new Date(entry.createdAt).toLocaleDateString(undefined, {
-                        month: "short",
-                        day: "numeric",
-                      })}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-            )}
-          </>
-        )}
-      </ScrollView>
+              {previewMoments.length === 0 ? (
+                <Pressable onPress={goMoments}>
+                  <Text style={styles.sectionEmpty}>
+                    Notes from places you’ve been show up here and in Moments.
+                  </Text>
+                </Pressable>
+              ) : (
+                <View style={styles.momentsList}>
+                  {previewMoments.map((entry) => (
+                    <Pressable
+                      key={entry.id}
+                      style={styles.momentCard}
+                      onPress={goMoments}
+                    >
+                      <Text style={styles.momentNote} numberOfLines={2}>
+                        {entry.note}
+                      </Text>
+                      <Text style={styles.momentMeta}>
+                        {new Date(entry.createdAt).toLocaleDateString(
+                          undefined,
+                          {
+                            month: "short",
+                            day: "numeric",
+                          },
+                        )}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              )}
+            </>
+          )}
+        </ScrollView>
+      </SafeAreaView>
 
       {/* Settings sheet */}
-      <Modal
-        visible={settingsOpen}
-        animationType="slide"
-        presentationStyle="pageSheet"
-        onRequestClose={() => setSettingsOpen(false)}
-      >
-        <SafeAreaView style={styles.modalSafe}>
+      <ScreenOverlay visible={settingsOpen}>
+        <SafeAreaView style={styles.modalSafe} edges={["top", "bottom"]}>
           <View style={styles.modalHeader}>
             <Pressable onPress={() => setSettingsOpen(false)}>
               <Text style={styles.modalCancel}>Close</Text>
@@ -792,13 +796,13 @@ export function ProfileScreen() {
             />
           ) : null}
         </SafeAreaView>
-      </Modal>
+      </ScreenOverlay>
 
       {/* Bio */}
       <Modal
         visible={bioOpen}
         animationType="slide"
-        presentationStyle="pageSheet"
+        presentationStyle="fullScreen"
         onRequestClose={() => setBioOpen(false)}
       >
         <SafeAreaView style={styles.modalSafe}>
@@ -838,7 +842,7 @@ export function ProfileScreen() {
       <Modal
         visible={editOpen}
         animationType="slide"
-        presentationStyle="pageSheet"
+        presentationStyle="fullScreen"
         onRequestClose={() => setEditOpen(false)}
       >
         <SafeAreaView style={styles.modalSafe}>
@@ -917,7 +921,7 @@ export function ProfileScreen() {
       <Modal
         visible={locationOpen}
         animationType="slide"
-        presentationStyle="pageSheet"
+        presentationStyle="fullScreen"
         onRequestClose={() => setLocationOpen(false)}
       >
         <SafeAreaView style={styles.modalSafe}>
@@ -994,11 +998,15 @@ export function ProfileScreen() {
           </ScrollView>
         </SafeAreaView>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
   safe: {
     flex: 1,
     backgroundColor: colors.background,
@@ -1088,7 +1096,9 @@ const styles = StyleSheet.create({
   },
   name: {
     fontFamily: typography.display,
-    fontSize: 22,
+    fontSize: 28,
+    lineHeight: 32,
+    letterSpacing: -0.4,
     color: colors.ink,
     maxWidth: "55%",
   },
@@ -1117,7 +1127,7 @@ const styles = StyleSheet.create({
   editLinkSmall: {
     fontFamily: typography.bodyMedium,
     fontSize: 12,
-    color: colors.forest,
+    color: colors.kola,
     marginLeft: 2,
   },
   block: {
@@ -1175,29 +1185,24 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: colors.border,
-    shadowColor: "#000",
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 1 },
-    elevation: 1,
   },
   segmentLabel: {
     fontFamily: typography.bodyMedium,
     fontSize: 14,
-    color: colors.gray,
+    color: colors.muted,
   },
   segmentLabelActive: {
     fontFamily: typography.bodySemibold,
     color: colors.ink,
   },
   segmentCount: {
-    fontFamily: typography.bodyMedium,
-    fontSize: 13,
-    color: colors.grayLight,
+    fontFamily: typography.mono,
+    fontSize: 12,
+    color: colors.mutedLight,
   },
   segmentCountActive: {
-    color: colors.forest,
-    fontFamily: typography.bodySemibold,
+    color: colors.kola,
+    fontFamily: typography.mono,
   },
   sectionEmpty: {
     fontFamily: typography.body,

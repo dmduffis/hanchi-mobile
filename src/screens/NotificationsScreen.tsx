@@ -1,7 +1,8 @@
 import { useNavigation } from "@react-navigation/native";
-import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { FlatList, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { IconButton } from "../components";
 import { mockNotifications } from "../data/mockPassport";
 import {
   IconArrowLeft,
@@ -29,13 +30,13 @@ export function NotificationsScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <View style={styles.header}>
-        <Pressable
+        <IconButton
           onPress={() => navigation.goBack()}
-          hitSlop={8}
+          accessibilityLabel="Go back"
           style={styles.backBtn}
         >
           <IconArrowLeft size={22} color={colors.ink} />
-        </Pressable>
+        </IconButton>
         <Text style={styles.title}>Notifications</Text>
         <View style={{ width: 40 }} />
       </View>

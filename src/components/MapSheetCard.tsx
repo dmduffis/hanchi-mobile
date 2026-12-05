@@ -2,7 +2,7 @@ import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 
 import type { FavoriteType } from "../api/favorites";
 import { IconImage } from "../icons";
-import { colors, typography } from "../theme";
+import { colors, radii, typography } from "../theme";
 import { CircularFlag } from "./CircularFlag";
 import { FavoriteHeart } from "./FavoriteHeart";
 import { PriceRatingRow } from "./PriceRatingRow";
@@ -27,6 +27,7 @@ type MapSheetCardProps = {
 
 /**
  * Compact map carousel card: photo (flag only) + title + rating/price.
+ * Favorite sits outside the main Pressable so taps aren’t swallowed.
  */
 export function MapSheetCard({
   width,
@@ -44,69 +45,67 @@ export function MapSheetCard({
   const showFavorite = Boolean(favoriteType && favoriteId);
 
   return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.card,
-        { width },
-        pressed && styles.pressed,
-      ]}
-    >
-      <View style={styles.imageWrap}>
-        {imageUrl ? (
-          <Image
-            source={{ uri: imageUrl }}
-            style={styles.image}
-            resizeMode="cover"
-          />
-        ) : (
-          <View style={styles.imageFallback}>
-            <IconImage size={22} color={colors.grayLight} />
-          </View>
-        )}
-        {showFlag ? (
-          <View style={styles.flagBadge}>
-            <CircularFlag
-              countryCode={countryCode}
-              flag={flag}
-              size={TRAILING_SLOT}
-              elevated
+    <View style={[styles.card, { width }]}>
+      <Pressable
+        onPress={onPress}
+        style={({ pressed }) => [styles.pressable, pressed && styles.pressed]}
+      >
+        <View style={styles.imageWrap}>
+          {imageUrl ? (
+            <Image
+              source={{ uri: imageUrl }}
+              style={styles.image}
+              resizeMode="cover"
             />
-          </View>
-        ) : null}
-      </View>
-      <View style={styles.body}>
-        <View style={styles.bodyText}>
-          <Text style={styles.title} numberOfLines={1}>
-            {title}
-          </Text>
-          <PriceRatingRow priceLevel={priceLevel} rating={rating} compact />
+          ) : (
+            <View style={styles.imageFallback}>
+              <IconImage size={22} color={colors.grayLight} />
+            </View>
+          )}
+          {showFlag ? (
+            <View style={styles.flagBadge}>
+              <CircularFlag
+                countryCode={countryCode}
+                flag={flag}
+                size={TRAILING_SLOT}
+                elevated
+              />
+            </View>
+          ) : null}
         </View>
-        {showFavorite ? (
-          <View
-            style={styles.heartWrap}
-            onStartShouldSetResponder={() => true}
-            onTouchEnd={(e) => e.stopPropagation()}
-          >
-            <FavoriteHeart
-              type={favoriteType!}
-              targetId={favoriteId!}
-              size={16}
-            />
+        <View style={styles.body}>
+          <View style={styles.bodyText}>
+            <Text style={styles.title} numberOfLines={1}>
+              {title}
+            </Text>
+            <PriceRatingRow priceLevel={priceLevel} rating={rating} compact />
           </View>
-        ) : null}
-      </View>
-    </Pressable>
+          {showFavorite ? <View style={styles.heartSpacer} /> : null}
+        </View>
+      </Pressable>
+      {showFavorite ? (
+        <View style={styles.heartWrap}>
+          <FavoriteHeart
+            type={favoriteType!}
+            targetId={favoriteId!}
+            size={16}
+          />
+        </View>
+      ) : null}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.white,
-    borderRadius: 12,
+    borderRadius: radii.md,
     overflow: "hidden",
     borderWidth: 1,
-    borderColor: "#D6D3CC",
+    borderColor: colors.border,
+  },
+  pressable: {
+    flex: 1,
   },
   pressed: {
     opacity: 0.96,
@@ -124,7 +123,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#E8E6E1",
+    backgroundColor: colors.tertiary,
   },
   flagBadge: {
     position: "absolute",
@@ -149,12 +148,20 @@ const styles = StyleSheet.create({
     minWidth: 0,
     gap: 0,
   },
+  heartSpacer: {
+    width: TRAILING_SLOT,
+    height: TRAILING_SLOT,
+    flexShrink: 0,
+  },
   heartWrap: {
+    position: "absolute",
+    right: EDGE,
+    bottom: 6,
     width: TRAILING_SLOT,
     height: TRAILING_SLOT,
     alignItems: "center",
     justifyContent: "center",
-    flexShrink: 0,
+    zIndex: 2,
   },
   title: {
     fontFamily: typography.bodySemibold,

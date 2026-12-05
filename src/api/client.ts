@@ -14,10 +14,7 @@ export class ApiError extends Error {
 
 export function getApiBaseUrl(): string {
   if (!API_URL) {
-    throw new ApiError(
-      "EXPO_PUBLIC_API_URL is not set. Add it to the mobile app .env",
-      0,
-    );
+    throw new ApiError("Service is currently unavailable.", 0);
   }
   return API_URL;
 }
