@@ -1,18 +1,15 @@
 import { StatusBar } from "expo-status-bar";
 import { Image, StyleSheet, View } from "react-native";
 
-/**
- * Brand splash: full-screen purple plate with the logo already dead-center
- * in the image. No percentage / flex guessing — the art is the layout.
- */
+/** Native splash match: designed H mark on black. */
 export function AppLoadingScreen() {
   return (
     <View style={styles.root} accessibilityLabel="Loading Hanchi">
       <StatusBar style="light" />
       <Image
-        source={require("../../assets/images/splash-hanchi.png")}
-        style={styles.plate}
-        resizeMode="cover"
+        source={require("../../assets/images/splash-icon.png")}
+        style={styles.mark}
+        resizeMode="contain"
         accessibilityLabel="Hanchi"
       />
     </View>
@@ -22,11 +19,12 @@ export function AppLoadingScreen() {
 const styles = StyleSheet.create({
   root: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: "#7C3AED",
+    backgroundColor: "#000000",
+    alignItems: "center",
+    justifyContent: "center",
   },
-  plate: {
-    ...StyleSheet.absoluteFill,
-    width: "100%",
-    height: "100%",
+  mark: {
+    width: 220,
+    height: 280,
   },
 });
