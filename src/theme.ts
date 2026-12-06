@@ -50,7 +50,7 @@ export const colors = {
   forestDark: "#000000",
 
   /** Splash plate (brand asset); not part of UI chrome. */
-  splash: "#7C3AED",
+  splash: "#000000",
 
   gray: "#666666",
   grayLight: "#757575",
