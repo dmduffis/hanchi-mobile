@@ -7,7 +7,11 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
-import MapView, { Marker, PROVIDER_DEFAULT } from "react-native-maps";
+import MapView, {
+  Marker,
+  PROVIDER_DEFAULT,
+  type Region,
+} from "react-native-maps";
 
 import type { GeoJsonPoint, LatLng } from "../api/geo";
 import { pointToLatLng } from "../api/geo";
@@ -15,7 +19,9 @@ import {
   primaryEthnicityCountryCode,
   primaryEthnicityEmoji,
 } from "../data/ethnicityFlags";
+import { clusterByGrid } from "../lib/mapClustering";
 import { colors, radii, typography } from "../theme";
+import { MapClusterMarker } from "./MapClusterMarker";
 import { MapFlagPin } from "./MapFlagPin";
 
 type EnclavePoi = {
@@ -36,6 +42,7 @@ type EnclaveDetailMapProps = {
 
 const MAP_HEIGHT = 240;
 const PIN_SIZE = 28;
+const INITIAL_DELTA = 0.045;
 
 export function EnclaveDetailMap({
   centroid,
@@ -47,12 +54,18 @@ export function EnclaveDetailMap({
   const mapRef = useRef<MapView>(null);
   const mapReady = useRef(false);
   const lastFitKey = useRef("");
+  const [region, setRegion] = useState<Pick<
+    Region,
+    "latitudeDelta" | "longitudeDelta"
+  > | null>(null);
 
   const markers = useMemo(() => {
     const out: {
       id: string;
       name: string;
       coordinate: LatLng;
+      latitude: number;
+      longitude: number;
       countryCode?: string;
       emoji: string;
     }[] = [];
@@ -63,12 +76,39 @@ export function EnclaveDetailMap({
         id: poi.id,
         name: poi.name,
         coordinate,
+        latitude: coordinate.latitude,
+        longitude: coordinate.longitude,
         countryCode: primaryEthnicityCountryCode(poi.ethnicities),
         emoji: primaryEthnicityEmoji(poi.ethnicities),
       });
     }
     return out;
   }, [pois]);
+
+  /** Merge overlapping pins into count bubbles; split as the user zooms in. */
+  const mapItems = useMemo(
+    () =>
+      clusterByGrid(
+        markers,
+        region ?? { latitudeDelta: INITIAL_DELTA, longitudeDelta: INITIAL_DELTA },
+        { cells: Math.min(8, Math.max(3, Math.round(height / 40))) },
+      ),
+    [markers, region, height],
+  );
+
+  const zoomToMembers = useCallback(
+    (members: { latitude: number; longitude: number }[]) => {
+      const pad = Math.max(24, Math.round(height * 0.12));
+      mapRef.current?.fitToCoordinates(
+        members.map((m) => ({ latitude: m.latitude, longitude: m.longitude })),
+        {
+          edgePadding: { top: pad, right: pad, bottom: pad, left: pad },
+          animated: true,
+        },
+      );
+    },
+    [height],
+  );
 
   const fitCoords = useMemo(() => {
     if (markers.length > 0) return markers.map((m) => m.coordinate);
@@ -140,9 +180,10 @@ export function EnclaveDetailMap({
         initialRegion={{
           latitude: initial.latitude,
           longitude: initial.longitude,
-          latitudeDelta: 0.045,
-          longitudeDelta: 0.045,
+          latitudeDelta: INITIAL_DELTA,
+          longitudeDelta: INITIAL_DELTA,
         }}
+        onRegionChangeComplete={setRegion}
         onMapReady={() => {
           mapReady.current = true;
           // Allow a fresh fit after the native map is ready.
@@ -157,17 +198,25 @@ export function EnclaveDetailMap({
         loadingEnabled={false}
         moveOnMarkerPress={false}
       >
-        {markers.map((m) => (
-          <RestaurantFlagMarker
-            key={m.id}
-            id={m.id}
-            name={m.name}
-            coordinate={m.coordinate}
-            countryCode={m.countryCode}
-            emoji={m.emoji}
-            onPress={onPoiPress}
-          />
-        ))}
+        {mapItems.map((item) =>
+          item.kind === "cluster" ? (
+            <MapClusterMarker
+              key={item.id}
+              cluster={item}
+              onPress={() => zoomToMembers(item.members)}
+            />
+          ) : (
+            <RestaurantFlagMarker
+              key={item.item.id}
+              id={item.item.id}
+              name={item.item.name}
+              coordinate={item.item.coordinate}
+              countryCode={item.item.countryCode}
+              emoji={item.item.emoji}
+              onPress={onPoiPress}
+            />
+          ),
+        )}
       </MapView>
     </View>
   );

@@ -42,6 +42,7 @@ import {
   CommunityDetailSheet,
   FavoriteHeart,
   FavoriteThumb,
+  IconButton,
   ListRow,
   MapSheetCard,
   PriceRatingRow,
@@ -94,7 +95,6 @@ import {
   type SearchKindFilter,
   type SearchResult,
 } from "../lib/searchResults";
-import type { MainTabParamList, RootStackParamList } from "../navigation/types";
 import {
   distanceMeters,
   getMapLocationMode,
@@ -102,6 +102,7 @@ import {
   METRO_FIT_RADIUS_METERS,
   resolveMapRegion,
 } from "../lib/userLocation";
+import type { MainTabParamList, RootStackParamList } from "../navigation/types";
 import { colors, radii, typography } from "../theme";
 import type { Community } from "../types";
 
@@ -617,6 +618,41 @@ export function MapScreen() {
     [filtered, region],
   );
 
+  /**
+   * When the viewport is empty, suggest the closest communities instead of a
+   * dead end. Prefer the active filters; fall back to everything nearby.
+   */
+  const nearbySuggestions = useMemo(() => {
+    if (layer !== "enclaves" || inViewCommunities.length > 0) return [];
+    const pool = filtered.length > 0 ? filtered : communities;
+    return pool
+      .filter(
+        (c) => Number.isFinite(c.latitude) && Number.isFinite(c.longitude),
+      )
+      .map((c) => ({
+        community: c,
+        miles:
+          distanceMeters(
+            region.latitude,
+            region.longitude,
+            c.latitude,
+            c.longitude,
+          ) / 1609.344,
+      }))
+      .sort((a, b) => a.miles - b.miles)
+      .slice(0, 5);
+  }, [
+    layer,
+    inViewCommunities.length,
+    filtered,
+    communities,
+    region.latitude,
+    region.longitude,
+  ]);
+  /** True when filters (not geography) are why nothing matched anywhere. */
+  const filtersExcludeEverything =
+    filtered.length === 0 && communities.length > 0;
+
   const cultureFilters = useMemo(() => {
     // Restaurants layer: chips from POIs on the map — community centroids
     // often sit outside a tight restaurant zoom after clearing a community scope.
@@ -813,6 +849,15 @@ export function MapScreen() {
     });
   }, [listSheetTranslateY]);
 
+  /** Close the list and fly the map to the closest suggested communities. */
+  const showSuggestionsOnMap = useCallback(() => {
+    const targets = nearbySuggestions.slice(0, 3).map((s) => s.community);
+    if (targets.length === 0) return;
+    suppressAutoLocationFit.current = true;
+    closeListSheet();
+    moveCamera(() => mapRef.current?.fitToCommunities(targets));
+  }, [nearbySuggestions, closeListSheet, moveCamera]);
+
   const finishListSheetPan = useCallback(
     (dy: number, vy: number) => {
       if (dy > LIST_DISMISS_DISTANCE || vy > LIST_DISMISS_VELOCITY) {
@@ -830,10 +875,12 @@ export function MapScreen() {
   const finishListSheetPanRef = useRef(finishListSheetPan);
   finishListSheetPanRef.current = finishListSheetPan;
 
+  // Claim only on a vertical drag — claiming on touch start swallows taps on
+  // the header buttons under RN 0.88's event dispatch.
   const listSheetPan = useRef(
     PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: (_, g) =>
+        Math.abs(g.dy) > 8 && Math.abs(g.dy) > Math.abs(g.dx),
       onPanResponderMove: (_, g) => {
         if (g.dy > 0) listSheetTranslateY.setValue(g.dy);
       },
@@ -1494,19 +1541,23 @@ export function MapScreen() {
             </View>
           </View>
 
-          <Pressable
-            style={[styles.locateBtn, locateOffset]}
-            onPress={goToMyLocation}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel="Go to my location"
+          <View
+            style={[styles.locateWrap, locateOffset]}
+            pointerEvents="box-none"
           >
-            {locating ? (
-              <ActivityIndicator size="small" color={colors.forest} />
-            ) : (
-              <IconLocate size={20} color={colors.forest} />
-            )}
-          </Pressable>
+            <IconButton
+              style={styles.locateBtn}
+              onPress={goToMyLocation}
+              hitSlop={8}
+              accessibilityLabel="Go to my location"
+            >
+              {locating ? (
+                <ActivityIndicator size="small" color={colors.forest} />
+              ) : (
+                <IconLocate size={20} color={colors.forest} />
+              )}
+            </IconButton>
+          </View>
         </>
       ) : null}
 
@@ -1614,13 +1665,14 @@ export function MapScreen() {
                   <Text style={styles.sheetTitle}>Restaurants nearby</Text>
                   <Text style={styles.sheetSub}>{filterLabel}</Text>
                 </View>
-                <Pressable
+                <IconButton
                   style={styles.closeListBtn}
                   onPress={() => setRestaurantSheetExpanded(false)}
                   hitSlop={8}
+                  accessibilityLabel="Collapse restaurant list"
                 >
                   <IconX size={18} color={colors.ink} />
-                </Pressable>
+                </IconButton>
               </View>
             ) : null}
           </View>
@@ -1796,15 +1848,14 @@ export function MapScreen() {
                     : filterLabel}
                 </Text>
               </View>
-              <Pressable
+              <IconButton
                 style={styles.viewMapBtn}
                 onPress={closeListSheet}
                 hitSlop={8}
-                accessibilityRole="button"
                 accessibilityLabel="View map"
               >
                 <IconMap size={18} color={colors.forest} />
-              </Pressable>
+              </IconButton>
             </View>
           </View>
           <View style={styles.listBody}>
@@ -1816,9 +1867,68 @@ export function MapScreen() {
                 showsVerticalScrollIndicator={false}
                 contentContainerStyle={styles.listContent}
                 ListEmptyComponent={
-                  <Text style={styles.emptySub}>
-                    No communities in this map area match these filters.
-                  </Text>
+                  <View style={styles.suggestWrap}>
+                    <Text style={styles.suggestTitle}>
+                      {filtersExcludeEverything
+                        ? "No communities match these filters"
+                        : "No communities in this map area"}
+                    </Text>
+                    <Text style={styles.suggestSub}>
+                      {filtersExcludeEverything
+                        ? "Try clearing filters, or explore what's nearby."
+                        : "Here are the closest ones you might like."}
+                    </Text>
+                    {filtersExcludeEverything || culture !== "all" || query ? (
+                      <Pressable
+                        onPress={() => {
+                          setCulture("all");
+                          setQuery("");
+                        }}
+                        accessibilityRole="button"
+                      >
+                        <Text style={styles.emptyAction}>Clear filters</Text>
+                      </Pressable>
+                    ) : null}
+                    {nearbySuggestions.length > 0 ? (
+                      <>
+                        <Pressable
+                          style={styles.suggestMapBtn}
+                          onPress={showSuggestionsOnMap}
+                          accessibilityRole="button"
+                          accessibilityLabel="Show nearest communities on the map"
+                        >
+                          <Text style={styles.suggestMapBtnText}>
+                            Show nearest on map
+                          </Text>
+                        </Pressable>
+                        <Text style={styles.suggestSection}>
+                          Closest to here
+                        </Text>
+                        {nearbySuggestions.map(({ community, miles }) => (
+                          <ListRow
+                            key={community.id}
+                            leading={
+                              <CircularFlag
+                                countryCode={getCommunityCountryCode(
+                                  community.id,
+                                )}
+                                flag={getCommunityFlag(
+                                  community.id,
+                                  community.emoji,
+                                )}
+                                size={40}
+                              />
+                            }
+                            title={community.name}
+                            subtitle={`${community.neighborhood} · ${
+                              miles < 10 ? miles.toFixed(1) : Math.round(miles)
+                            } mi away`}
+                            onPress={() => openCommunity(community.id)}
+                          />
+                        ))}
+                      </>
+                    ) : null}
+                  </View>
                 }
                 renderItem={({ item }) => (
                   <ListRow
@@ -2022,23 +2132,24 @@ const styles = StyleSheet.create({
     marginTop: 10,
     marginHorizontal: 16,
   },
-  locateBtn: {
+  locateWrap: {
     position: "absolute",
     right: 16,
     zIndex: 25,
     elevation: 25,
-    width: 44,
-    height: 44,
     borderRadius: 22,
-    backgroundColor: colors.white,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: "#D6D3CC",
     shadowColor: "#000",
     shadowOpacity: 0.14,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 2 },
+  },
+  locateBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: "#D6D3CC",
   },
   sideControls: {
     position: "absolute",
@@ -2163,6 +2274,44 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: colors.gray,
     textAlign: "center",
+  },
+  suggestWrap: {
+    paddingTop: 8,
+    paddingBottom: 24,
+    gap: 4,
+  },
+  suggestTitle: {
+    fontFamily: typography.bodyBold,
+    fontSize: 17,
+    color: colors.ink,
+  },
+  suggestSub: {
+    fontFamily: typography.body,
+    fontSize: 13,
+    color: colors.muted,
+    marginBottom: 4,
+  },
+  suggestMapBtn: {
+    alignSelf: "flex-start",
+    marginTop: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: radii.full,
+    backgroundColor: colors.ink,
+  },
+  suggestMapBtnText: {
+    fontFamily: typography.bodyMedium,
+    fontSize: 13,
+    color: colors.white,
+  },
+  suggestSection: {
+    fontFamily: typography.mono,
+    fontSize: 11,
+    letterSpacing: 0.8,
+    textTransform: "uppercase",
+    color: colors.mutedLight,
+    marginTop: 18,
+    marginBottom: 2,
   },
   emptyAction: {
     fontFamily: typography.bodySemibold,

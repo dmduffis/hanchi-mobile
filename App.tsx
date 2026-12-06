@@ -18,6 +18,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { AuthProvider, useAuth } from "./src/auth/AuthContext";
 import { AppLoadingScreen } from "./src/components/AppLoadingScreen";
+import { SaveSheetHost } from "./src/components/SaveSheetHost";
 import { RootNavigator } from "./src/navigation/RootNavigator";
 import { colors } from "./src/theme";
 
@@ -100,29 +101,33 @@ function AppNavigation() {
   return (
     <GestureHandlerRootView style={styles.flex}>
       <SafeAreaProvider>
-        {mountApp ? (
-          <View
-            style={[
-              styles.app,
-              { backgroundColor: isAuthEntry ? AUTH_FIELD : colors.background },
-            ]}
-          >
-            <StatusBar style={showSplash ? "light" : "dark"} />
-            <NavigationContainer
-              theme={stackTheme}
-              onReady={() => setNavReady(true)}
+        <SaveSheetHost>
+          {mountApp ? (
+            <View
+              style={[
+                styles.app,
+                {
+                  backgroundColor: isAuthEntry ? AUTH_FIELD : colors.background,
+                },
+              ]}
             >
-              <RootNavigator
-                isAuthenticated={!!session}
-                needsOnboarding={needsOnboarding}
-                onOnboarded={completeOnboarding}
-                entryBackground={isAuthEntry ? AUTH_FIELD : colors.background}
-              />
-            </NavigationContainer>
-          </View>
-        ) : (
-          <View style={styles.bootFill} />
-        )}
+              <StatusBar style={showSplash ? "light" : "dark"} />
+              <NavigationContainer
+                theme={stackTheme}
+                onReady={() => setNavReady(true)}
+              >
+                <RootNavigator
+                  isAuthenticated={!!session}
+                  needsOnboarding={needsOnboarding}
+                  onOnboarded={completeOnboarding}
+                  entryBackground={isAuthEntry ? AUTH_FIELD : colors.background}
+                />
+              </NavigationContainer>
+            </View>
+          ) : (
+            <View style={styles.bootFill} />
+          )}
+        </SaveSheetHost>
       </SafeAreaProvider>
 
       {showSplash ? (
