@@ -5,12 +5,14 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Image,
-  Keyboard,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
+  type ImageStyle,
+  type StyleProp,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -21,51 +23,47 @@ import {
   type ApiDish,
 } from "../api/communities";
 import { mapApiCommunity } from "../api/mappers";
-import { searchAll } from "../api/search";
 import { useCommunities } from "../api/useCommunities";
+import { useAuth } from "../auth/AuthContext";
 import {
+  Chip,
   CircularFlag,
-  EthnicityFlags,
   HeaderIconButton,
-  ListRow,
+  ScrollEdge,
   SearchBar,
-  SearchResultsPanel,
   SkeletonHome,
-  SkeletonListRows,
+  useScrolledEdge,
+  UserAvatar,
 } from "../components";
-import { CommunityMap, NYC_REGION } from "../components/CommunityMap";
 import {
   getCommunityCountryCode,
   getCommunityFlag,
 } from "../data/communityFlags";
-import { IconArrowsMaximize, IconBell } from "../icons";
-import { listDishTries, type StoredDishTry } from "../lib/dishTries";
+import { NYC_REGION } from "../data/mapDefaults";
 import {
-  mapSearchResults,
-  type SearchKindFilter,
-  type SearchResult,
-} from "../lib/searchResults";
-import { communitySocialProof, dishSocialProof } from "../lib/socialProof";
-import { resolveMapRegion } from "../lib/userLocation";
+  communityMatchesCulture,
+  CULTURE_FILTERS,
+  getAffinityLabels,
+  getCommunityAffinities,
+  type CultureFilterId,
+} from "../data/cultureFilters";
+import { dishCover, neighborhoodCover } from "../data/explorePhotos";
+import { IconBell } from "../icons";
+import { getSavedLocationInfo } from "../lib/userLocation";
 import type { MainTabParamList, RootStackParamList } from "../navigation/types";
 import { colors, radii, typography } from "../theme";
 import type { Community } from "../types";
 
-const DISH_CARD_WIDTH = 148;
 /** Metro-scale radius so "nearby" means the city, not the same block. */
 const NEARBY_RADIUS_METERS = 50_000;
-const NEARBY_LIMIT = 5;
-
-function formatNearbyDistance(miles: number): string {
-  if (miles < 0.1) return "Nearby";
-  if (miles < 10) return `${miles.toFixed(1)} mi`;
-  return `${Math.round(miles)} mi`;
-}
+const CARD_LIMIT = 2;
 
 type HomeNavigation = CompositeNavigationProp<
   BottomTabNavigationProp<MainTabParamList, "Home">,
   NativeStackNavigationProp<RootStackParamList>
 >;
+
+type FeedMode = "forYou" | "nearby" | "cuisines";
 
 function getGreeting(): string {
   const hour = new Date().getHours();
@@ -74,133 +72,123 @@ function getGreeting(): string {
   return "Good evening";
 }
 
+function formatNearbyDistance(miles: number): string {
+  if (!Number.isFinite(miles) || miles < 0.1) return "Nearby";
+  if (miles < 10) return `${miles.toFixed(1)} mi`;
+  return `${Math.round(miles)} mi`;
+}
+
+function cuisineSubtitle(community: Community): string {
+  const labels = getAffinityLabels(community).slice(0, 2);
+  if (labels.length === 0) return community.neighborhood;
+  if (labels.length === 1) return `${labels[0]} cuisine`;
+  return `${labels[0]} & ${labels[1]}`;
+}
+
+function diversePick(list: Community[], limit: number): Community[] {
+  const picked: Community[] = [];
+  const seen = new Set<string>();
+  for (const community of list) {
+    const key = getCommunityAffinities(community)[0] ?? community.id;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    picked.push(community);
+    if (picked.length >= limit) return picked;
+  }
+  for (const community of list) {
+    if (picked.some((item) => item.id === community.id)) continue;
+    picked.push(community);
+    if (picked.length >= limit) break;
+  }
+  return picked;
+}
+
+function cultureLabel(id: string | undefined): string | null {
+  if (!id) return null;
+  return CULTURE_FILTERS.find((filter) => filter.id === id)?.label ?? null;
+}
+
+function CoverPhoto({
+  uris,
+  style,
+}: {
+  uris: Array<string | null | undefined>;
+  style: StyleProp<ImageStyle>;
+}) {
+  const sources = uris.filter((uri): uri is string => Boolean(uri));
+  const [index, setIndex] = useState(0);
+  const uri = sources[index];
+
+  if (!uri) {
+    return <View style={[style, styles.coverFallback]} />;
+  }
+
+  return (
+    <Image
+      source={{ uri }}
+      style={style}
+      onError={() => setIndex((current) => current + 1)}
+    />
+  );
+}
+
 export function HomeScreen() {
   const navigation = useNavigation<HomeNavigation>();
-  const { communities, loading, error } = useCommunities();
-  const [query, setQuery] = useState("");
-  const [searchKind, setSearchKind] = useState<SearchKindFilter>("all");
-  const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
-  const [searchLoading, setSearchLoading] = useState(false);
+  const { width } = useWindowDimensions();
+  const { profile } = useAuth();
+  const { communities, error } = useCommunities();
   const [dishes, setDishes] = useState<ApiDish[]>([]);
-  const [peekRegion, setPeekRegion] = useState(NYC_REGION);
   const [nearby, setNearby] = useState<Community[]>([]);
   const [nearbyRaw, setNearbyRaw] = useState<ApiCommunity[]>([]);
   const [nearbyLoading, setNearbyLoading] = useState(true);
-  const [ownDishTries, setOwnDishTries] = useState<StoredDishTry[]>([]);
+  const [mode, setMode] = useState<FeedMode>("forYou");
+  const [cuisine, setCuisine] = useState<CultureFilterId | null>(null);
+  const { scrolled, onScroll, scrollEventThrottle } = useScrolledEdge();
+
+  const cardWidth = (width - 40 - 12) / 2;
+
+  const loadNearby = useCallback(async () => {
+    setNearbyLoading(true);
+    try {
+      const info = await getSavedLocationInfo();
+      const region = info.region;
+
+      let data = await fetchCommunities({
+        near: { lat: region.latitude, lng: region.longitude },
+        radiusMeters: NEARBY_RADIUS_METERS,
+      });
+
+      if (data.length === 0) {
+        data = await fetchCommunities({
+          near: {
+            lat: NYC_REGION.latitude,
+            lng: NYC_REGION.longitude,
+          },
+          radiusMeters: NEARBY_RADIUS_METERS,
+        });
+      }
+
+      setNearbyRaw(data);
+      setNearby(data.map(mapApiCommunity));
+    } catch {
+      setNearbyRaw([]);
+      setNearby([]);
+    } finally {
+      setNearbyLoading(false);
+    }
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
-      let cancelled = false;
-      void listDishTries().then((tries) => {
-        if (!cancelled) setOwnDishTries(tries);
-      });
-      (async () => {
-        setNearbyLoading(true);
-        try {
-          const { region } = await resolveMapRegion({
-            requestPermission: false,
-          });
-          if (cancelled) return;
-          setPeekRegion(region);
-
-          let data = await fetchCommunities({
-            near: { lat: region.latitude, lng: region.longitude },
-            radiusMeters: NEARBY_RADIUS_METERS,
-          });
-
-          // Sparse area or cold start: fall back to NYC metro density.
-          if (data.length === 0) {
-            data = await fetchCommunities({
-              near: {
-                lat: NYC_REGION.latitude,
-                lng: NYC_REGION.longitude,
-              },
-              radiusMeters: NEARBY_RADIUS_METERS,
-            });
-          }
-
-          if (cancelled) return;
-          setNearbyRaw(data);
-          setNearby(data.slice(0, NEARBY_LIMIT).map(mapApiCommunity));
-        } catch {
-          if (!cancelled) {
-            setNearbyRaw([]);
-            setNearby([]);
-          }
-        } finally {
-          if (!cancelled) setNearbyLoading(false);
-        }
-      })();
-      return () => {
-        cancelled = true;
-      };
-    }, []),
+      void loadNearby();
+    }, [loadNearby]),
   );
-
-  const isSearching = query.trim().length > 0;
-
-  useEffect(() => {
-    if (!query.trim()) setSearchKind("all");
-  }, [query]);
-
-  useEffect(() => {
-    let cancelled = false;
-    const q = query.trim();
-    if (!q) {
-      setSearchResults([]);
-      setSearchLoading(false);
-      return;
-    }
-
-    const handle = setTimeout(async () => {
-      setSearchLoading(true);
-      try {
-        const data = await searchAll(q);
-        if (!cancelled) setSearchResults(mapSearchResults(data));
-      } catch {
-        if (!cancelled) setSearchResults([]);
-      } finally {
-        if (!cancelled) setSearchLoading(false);
-      }
-    }, 250);
-
-    return () => {
-      cancelled = true;
-      clearTimeout(handle);
-    };
-  }, [query]);
-
-  const handleSearchResultPress = (item: SearchResult) => {
-    Keyboard.dismiss();
-    if (
-      (item.kind === "restaurant" || item.kind === "dish") &&
-      item.restaurantId
-    ) {
-      navigation.navigate("RestaurantDetail", {
-        restaurantId: item.restaurantId,
-      });
-      return;
-    }
-    if (!item.communityId) return;
-    // Keep Home query; open Map on that enclave with the same search ready.
-    navigation.navigate("Map", {
-      focusCommunityId: item.communityId,
-      query: query.trim() || item.title,
-      showResults: false,
-    });
-  };
-
-  const poiCountById = useMemo(() => {
-    const map = new Map<string, number>();
-    nearbyRaw.forEach((c) => map.set(c.id, c.poiCount ?? 0));
-    return map;
-  }, [nearbyRaw]);
 
   const nearbyIds = useMemo(
     () =>
       nearbyRaw
         .slice(0, 24)
-        .map((c) => c.id)
+        .map((community) => community.id)
         .join(","),
     [nearbyRaw],
   );
@@ -217,22 +205,21 @@ export function HomeScreen() {
         const batches = await Promise.all(
           ids.map((id) => fetchCommunityDishes(id).catch(() => [])),
         );
-        if (!cancelled) {
-          const seen = new Set<string>();
-          const picked: ApiDish[] = [];
-          for (const dish of batches.flat()) {
-            const key = dish.communityId ?? dish.poiId;
-            const countForKey = picked.filter(
-              (d) => (d.communityId ?? d.poiId) === key,
-            ).length;
-            if (countForKey >= 2) continue;
-            if (seen.has(dish.id)) continue;
-            seen.add(dish.id);
-            picked.push(dish);
-            if (picked.length >= 16) break;
-          }
-          setDishes(picked);
+        if (cancelled) return;
+        const seen = new Set<string>();
+        const picked: ApiDish[] = [];
+        for (const dish of batches.flat()) {
+          const key = dish.communityId ?? dish.poiId;
+          const countForKey = picked.filter(
+            (item) => (item.communityId ?? item.poiId) === key,
+          ).length;
+          if (countForKey >= 2) continue;
+          if (seen.has(dish.id)) continue;
+          seen.add(dish.id);
+          picked.push(dish);
+          if (picked.length >= 16) break;
         }
+        setDishes(picked);
       } catch {
         if (!cancelled) setDishes((prev) => (prev.length === 0 ? prev : []));
       }
@@ -242,13 +229,82 @@ export function HomeScreen() {
     };
   }, [nearbyIds]);
 
+  const pool =
+    nearby.length > 0 ? nearby : nearbyLoading ? [] : communities;
+  const userCultures = profile?.cultures ?? [];
+
+  const cards = useMemo(() => {
+    if (mode === "nearby") {
+      return [...pool]
+        .sort((a, b) => a.distanceMiles - b.distanceMiles)
+        .slice(0, CARD_LIMIT);
+    }
+    if (mode === "cuisines") {
+      const matched = cuisine
+        ? pool.filter((community) =>
+            communityMatchesCulture(community, cuisine),
+          )
+        : pool;
+      return cuisine
+        ? matched.slice(0, CARD_LIMIT)
+        : diversePick(matched, CARD_LIMIT);
+    }
+    if (mode === "forYou" && userCultures.length > 0) {
+      const matched = pool.filter((community) =>
+        getCommunityAffinities(community).some((id) =>
+          userCultures.includes(id),
+        ),
+      );
+      if (matched.length >= 2) return diversePick(matched, CARD_LIMIT);
+    }
+    return diversePick(pool, CARD_LIMIT);
+  }, [cuisine, mode, pool, userCultures]);
+
+  const cuisineFilters = useMemo(() => {
+    const present = new Set<CultureFilterId>();
+    for (const community of pool) {
+      for (const id of getCommunityAffinities(community)) present.add(id);
+    }
+    return CULTURE_FILTERS.filter(
+      (filter) => filter.id !== "all" && present.has(filter.id),
+    );
+  }, [pool]);
+
+  const feature = useMemo(() => {
+    if (dishes.length === 0) return null;
+    return (
+      dishes.find((dish) => dish.imageUrl && dish.description) ??
+      dishes.find((dish) => dish.description) ??
+      dishes[0]
+    );
+  }, [dishes]);
+
+  const featureCommunity = feature
+    ? pool.find((community) => community.id === feature.communityId)
+    : (pool.find((community) => !cards.some((card) => card.id === community.id)) ??
+      cards[0] ??
+      pool[0]);
+  const featureCulture =
+    feature?.ethnicities?.[0] ??
+    (featureCommunity
+      ? getCommunityAffinities(featureCommunity)[0]
+      : undefined);
+  const featureLabel = cultureLabel(featureCulture);
+  const featureTitle = featureLabel
+    ? `Try ${featureLabel} cuisine`
+    : (feature?.name ?? featureCommunity?.name ?? "");
+  const featureSubtitle =
+    feature?.description?.trim() ||
+    feature?.poiName ||
+    featureCommunity?.description?.trim() ||
+    (featureCommunity ? cuisineSubtitle(featureCommunity) : "");
+  const showFeature = Boolean(feature || featureCommunity);
+
+  const showSkeleton = nearbyLoading && nearby.length === 0;
+
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <View style={styles.header}>
-        <View style={styles.headerCopy}>
-          <Text style={styles.greeting}>{getGreeting()}</Text>
-          <Text style={styles.subGreeting}>Ready to explore nearby?</Text>
-        </View>
         <View style={styles.headerActions}>
           <HeaderIconButton
             onPress={() => navigation.navigate("Notifications")}
@@ -264,189 +320,179 @@ export function HomeScreen() {
             style={styles.avatar}
             accessibilityLabel="Account"
           >
-            <Text style={styles.avatarText}>A</Text>
+            <UserAvatar size={40} />
           </HeaderIconButton>
+        </View>
+        <View style={styles.headerCopy}>
+          <Text style={styles.greeting}>{getGreeting()}</Text>
+          <Text style={styles.subGreeting}>Ready to explore nearby?</Text>
         </View>
       </View>
 
+      <ScrollEdge visible={scrolled} />
       <ScrollView
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
+        onScroll={onScroll}
+        scrollEventThrottle={scrollEventThrottle}
       >
         <SearchBar
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Search communities, dishes…"
+          editable={false}
+          onPress={() => navigation.navigate("Search")}
+          placeholder="Search communities or an address"
         />
 
-        {loading ? (
+        <View style={styles.chips}>
+          <Chip
+            label="For you"
+            selected={mode === "forYou"}
+            onPress={() => {
+              setMode("forYou");
+              setCuisine(null);
+            }}
+          />
+          <Chip
+            label="Nearby"
+            selected={mode === "nearby"}
+            onPress={() => {
+              setMode("nearby");
+              setCuisine(null);
+            }}
+          />
+          <Chip
+            label="Cuisines"
+            selected={mode === "cuisines"}
+            onPress={() => setMode("cuisines")}
+          />
+        </View>
+
+        {mode === "cuisines" && cuisineFilters.length > 0 ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.cuisineRow}
+          >
+            {cuisineFilters.map((filter) => (
+              <Chip
+                key={filter.id}
+                label={filter.label}
+                size="sm"
+                selected={cuisine === filter.id}
+                onPress={() =>
+                  setCuisine((current) =>
+                    current === filter.id ? null : filter.id,
+                  )
+                }
+              />
+            ))}
+          </ScrollView>
+        ) : null}
+
+        {showSkeleton ? (
           <SkeletonHome />
-        ) : error ? (
-          <Text style={styles.emptySearch}>{error}</Text>
-        ) : isSearching ? (
-          <View style={styles.searchSection}>
-            <SearchResultsPanel
-              results={searchResults}
-              loading={searchLoading}
-              searchKind={searchKind}
-              onChangeKind={setSearchKind}
-              onPressResult={handleSearchResultPress}
-            />
-          </View>
+        ) : error && pool.length === 0 ? (
+          <Text style={styles.empty}>{error}</Text>
         ) : (
           <>
-            <View style={styles.mapPeek}>
-              <CommunityMap
-                communities={
-                  nearby.length > 0
-                    ? nearby
-                    : communities.filter(
-                        (c) =>
-                          Number.isFinite(c.latitude) &&
-                          Number.isFinite(c.longitude) &&
-                          Math.abs(c.latitude - peekRegion.latitude) < 0.6 &&
-                          Math.abs(c.longitude - peekRegion.longitude) < 0.6,
-                      )
-                }
-                interactive={false}
-                initialRegion={peekRegion}
-              />
-              <Pressable
-                style={styles.mapHitArea}
-                onPress={() =>
-                  navigation.navigate("Map", {
-                    openAt: {
-                      latitude: peekRegion.latitude,
-                      longitude: peekRegion.longitude,
-                      latitudeDelta: peekRegion.latitudeDelta,
-                      longitudeDelta: peekRegion.longitudeDelta,
-                      token: Date.now(),
-                    },
-                  })
-                }
-              >
-                <View style={styles.mapCta}>
-                  <IconArrowsMaximize size={14} color={colors.ink} />
-                  <Text style={styles.mapCtaText}>Open map</Text>
-                </View>
-              </Pressable>
-            </View>
-
-            {dishes.length > 0 ? (
-              <View style={styles.section}>
-                <Text style={styles.sectionTitle}>Dishes to try</Text>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  decelerationRate="fast"
-                  snapToInterval={DISH_CARD_WIDTH + 12}
-                  snapToAlignment="start"
-                  disableIntervalMomentum
-                  contentContainerStyle={styles.dishRow}
-                >
-                  {dishes.map((dish) => {
-                    const proof = dishSocialProof(dish, ownDishTries);
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Neighborhoods to explore</Text>
+              {cards.length === 0 ? (
+                <Text style={styles.empty}>
+                  No neighborhoods match this yet.
+                </Text>
+              ) : (
+                <View style={styles.grid}>
+                  {cards.map((community) => {
+                    const cultureId = getCommunityAffinities(community)[0];
                     return (
                       <Pressable
-                        key={dish.id}
-                        style={styles.dishCard}
+                        key={community.id}
+                        style={[styles.card, { width: cardWidth }]}
                         onPress={() =>
-                          navigation.navigate("RestaurantDetail", {
-                            restaurantId: dish.poiId,
+                          navigation.navigate("CommunityProfile", {
+                            communityId: community.id,
                           })
                         }
                       >
-                        <View style={styles.dishImage}>
-                          {dish.imageUrl ? (
-                            <Image
-                              source={{ uri: dish.imageUrl }}
-                              style={styles.dishPhoto}
+                        <View style={styles.cardMedia}>
+                          <CoverPhoto
+                            uris={[
+                              community.imageUrl,
+                              neighborhoodCover(cultureId),
+                            ]}
+                            style={styles.cardImage}
+                          />
+                          <View style={styles.cardFlag}>
+                            <CircularFlag
+                              countryCode={getCommunityCountryCode(community.id)}
+                              flag={getCommunityFlag(
+                                community.id,
+                                community.emoji,
+                              )}
+                              size={32}
                             />
-                          ) : (
-                            <Text style={styles.dishEmoji}>🥢</Text>
-                          )}
-                          {dish.ethnicities?.length ? (
-                            <View style={styles.dishFlagBadge}>
-                              <EthnicityFlags
-                                ethnicities={dish.ethnicities}
-                                size={22}
-                              />
-                            </View>
-                          ) : null}
+                          </View>
                         </View>
-                        <Text style={styles.dishName} numberOfLines={2}>
-                          {dish.name}
+                        <Text style={styles.cardTitle} numberOfLines={2}>
+                          {community.name}
                         </Text>
-                        <Text style={styles.dishCommunity} numberOfLines={1}>
-                          {dish.poiName ?? "Nearby"}
+                        <Text style={styles.cardMeta} numberOfLines={1}>
+                          {cuisineSubtitle(community)} ·{" "}
+                          {formatNearbyDistance(community.distanceMiles)}
                         </Text>
-                        {proof ? (
-                          <Text style={styles.dishProof} numberOfLines={2}>
-                            {proof.label}
-                          </Text>
-                        ) : null}
                       </Pressable>
                     );
                   })}
-                </ScrollView>
-              </View>
-            ) : null}
-
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Nearby communities</Text>
-              {nearbyLoading ? (
-                <SkeletonListRows count={4} />
-              ) : nearby.length === 0 ? (
-                <Text style={styles.emptySearch}>
-                  No communities near you yet.
-                </Text>
-              ) : (
-                nearby.map((c) => {
-                  const proof = communitySocialProof(c.id);
-                  return (
-                    <ListRow
-                      key={c.id}
-                      leading={
-                        <CircularFlag
-                          countryCode={getCommunityCountryCode(c.id)}
-                          flag={getCommunityFlag(c.id, c.emoji)}
-                          size={40}
-                        />
-                      }
-                      title={c.name}
-                      subtitle={`${c.neighborhood} · ${poiCountById.get(c.id) ?? 0} places · ${formatNearbyDistance(c.distanceMiles)}`}
-                      belowElement={
-                        proof ? (
-                          <Text style={styles.proofLine} numberOfLines={1}>
-                            {proof.label}
-                          </Text>
-                        ) : null
-                      }
-                      onPress={() =>
-                        navigation.navigate("CommunityProfile", {
-                          communityId: c.id,
-                        })
-                      }
-                    />
-                  );
-                })
+                </View>
               )}
             </View>
+
+            {showFeature ? (
+              <View style={styles.section}>
+                <Text style={styles.sectionTitle}>Discover a new dish</Text>
+                <Pressable
+                  style={styles.feature}
+                  onPress={() => {
+                    if (feature) {
+                      navigation.navigate("RestaurantDetail", {
+                        restaurantId: feature.poiId,
+                      });
+                      return;
+                    }
+                    if (featureCommunity) {
+                      navigation.navigate("CommunityProfile", {
+                        communityId: featureCommunity.id,
+                      });
+                    }
+                  }}
+                >
+                  <CoverPhoto
+                    uris={[
+                      feature?.imageUrl,
+                      featureCommunity?.imageUrl,
+                      dishCover(featureCulture),
+                    ]}
+                    style={styles.featureImage}
+                  />
+                  <Text style={styles.featureTitle}>{featureTitle}</Text>
+                  {featureSubtitle ? (
+                    <Text style={styles.featureSubtitle} numberOfLines={2}>
+                      {featureSubtitle}
+                    </Text>
+                  ) : null}
+                </Pressable>
+              </View>
+            ) : null}
           </>
         )}
       </ScrollView>
     </SafeAreaView>
   );
 }
+
 const styles = StyleSheet.create({
-  centered: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 40,
-  },
   safe: {
     flex: 1,
     backgroundColor: colors.background,
@@ -456,21 +502,21 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
   },
   header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
     paddingHorizontal: 20,
     marginBottom: 16,
     marginTop: 8,
-    gap: 12,
+    zIndex: 2,
+  },
+  headerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: 8,
     zIndex: 2,
   },
   headerCopy: {
-    flex: 1,
     gap: 4,
-    minWidth: 0,
-    overflow: "hidden",
-    paddingRight: 4,
+    marginTop: 12,
   },
   greeting: {
     fontFamily: typography.display,
@@ -485,134 +531,107 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     color: colors.muted,
   },
-  headerActions: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingTop: 4,
-    flexShrink: 0,
-    zIndex: 2,
-  },
   iconBtn: {
-    padding: 4,
-  },
-  avatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.ink,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
   },
-  avatarText: {
-    fontFamily: typography.bodySemibold,
-    color: colors.white,
-    fontSize: 13,
-  },
-  searchSection: {
-    marginTop: 16,
-  },
-  mapPeek: {
-    height: 168,
-    borderRadius: radii.lg,
+  avatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     overflow: "hidden",
-    marginTop: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
   },
-  mapHitArea: {
-    ...StyleSheet.absoluteFill,
-    justifyContent: "flex-start",
-    alignItems: "flex-start",
-    padding: 14,
-  },
-  mapCta: {
+  chips: {
     flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    backgroundColor: colors.white,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: radii.full,
-    borderWidth: 1,
-    borderColor: colors.border,
+    flexWrap: "wrap",
+    gap: 8,
+    marginTop: 16,
   },
-  mapCtaText: {
-    fontFamily: typography.bodyMedium,
-    fontSize: 12,
-    color: colors.ink,
+  cuisineRow: {
+    gap: 8,
+    paddingTop: 10,
   },
   section: {
-    marginTop: 24,
+    marginTop: 28,
   },
   sectionTitle: {
     fontFamily: typography.bodyBold,
     fontSize: 22,
     letterSpacing: -0.3,
     color: colors.ink,
-    marginBottom: 12,
+    marginBottom: 14,
   },
-  emptySearch: {
+  empty: {
     fontFamily: typography.body,
     fontSize: 14,
     color: colors.muted,
+    marginTop: 8,
   },
-  dishRow: {
+  grid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
     gap: 12,
-    paddingRight: 4,
   },
-  dishCard: {
-    width: DISH_CARD_WIDTH,
+  card: {
+    marginBottom: 6,
   },
-  dishImage: {
-    width: "100%",
-    height: 148,
-    borderRadius: radii.sm,
-    backgroundColor: colors.tertiary,
-    alignItems: "center",
-    justifyContent: "center",
+  cardMedia: {
     marginBottom: 10,
-    overflow: "hidden",
   },
-  dishPhoto: {
-    ...StyleSheet.absoluteFill,
+  cardImage: {
     width: "100%",
-    height: "100%",
+    height: 168,
+    borderRadius: radii.lg,
+    backgroundColor: colors.tertiary,
   },
-  dishFlagBadge: {
+  cardFlag: {
     position: "absolute",
-    right: 8,
+    left: 8,
     bottom: 8,
   },
-  dishEmoji: {
-    fontSize: 40,
-  },
-  dishName: {
+  cardTitle: {
     fontFamily: typography.bodySemibold,
-    fontSize: 14,
-    lineHeight: 18,
+    fontSize: 16,
+    lineHeight: 20,
     color: colors.ink,
   },
-  dishCommunity: {
-    fontFamily: typography.monoRegular,
-    fontSize: 11,
-    lineHeight: 14,
-    color: colors.mutedLight,
+  cardMeta: {
+    fontFamily: typography.body,
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.muted,
     marginTop: 2,
   },
-  dishProof: {
-    fontFamily: typography.body,
-    fontSize: 11,
-    lineHeight: 14,
-    color: colors.kola,
-    marginTop: 6,
+  feature: {
+    gap: 0,
   },
-  proofLine: {
+  featureImage: {
+    width: "100%",
+    height: 220,
+    borderRadius: radii.lg,
+    backgroundColor: colors.tertiary,
+    marginBottom: 12,
+  },
+  featureTitle: {
+    fontFamily: typography.bodySemibold,
+    fontSize: 18,
+    lineHeight: 24,
+    color: colors.ink,
+  },
+  featureSubtitle: {
     fontFamily: typography.body,
-    fontSize: 12,
-    lineHeight: 16,
-    color: colors.kola,
-    marginTop: 2,
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.muted,
+    marginTop: 4,
+  },
+  coverFallback: {
+    backgroundColor: colors.tertiary,
   },
 });

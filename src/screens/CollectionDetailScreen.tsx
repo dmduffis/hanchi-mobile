@@ -22,7 +22,7 @@ import {
   type ApiCollectionDetail,
   type ApiCollectionItem,
 } from "../api/collections";
-import { FavoriteThumb, IconButton, ListRow } from "../components";
+import { FavoriteThumb, IconButton, ListRow, ScrollEdge, useScrolledEdge } from "../components";
 import {
   getCommunityCountryCode,
   getCommunityFlag,
@@ -39,6 +39,7 @@ import { colors, radii, typography } from "../theme";
 export function CollectionDetailScreen() {
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const { scrolled, onScroll, scrollEventThrottle } = useScrolledEdge();
   const route = useRoute<RouteProp<RootStackParamList, "CollectionDetail">>();
   const collectionId = route.params.collectionId;
   const shareSlug = route.params.shareSlug;
@@ -203,6 +204,7 @@ export function CollectionDetailScreen() {
         <View style={{ width: 40 }} />
       </View>
 
+      <ScrollEdge visible={scrolled} />
       {loading ? (
         <Text style={styles.muted}>Loading…</Text>
       ) : error || !detail ? (
@@ -213,6 +215,8 @@ export function CollectionDetailScreen() {
           keyExtractor={(item) => `${item.type}:${item.targetId}`}
           renderItem={renderItem}
           contentContainerStyle={styles.list}
+          onScroll={onScroll}
+          scrollEventThrottle={scrollEventThrottle}
           ListHeaderComponent={
             <View style={styles.headerBlock}>
               <Text style={styles.title}>{detail.name}</Text>

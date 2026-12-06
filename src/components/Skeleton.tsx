@@ -88,9 +88,23 @@ export function SkeletonListRows({
 export function SkeletonHome() {
   return (
     <View style={styles.block}>
-      <Skeleton height={160} radius={radii.lg} />
-      <Skeleton width="42%" height={18} style={{ marginTop: 24 }} />
-      <SkeletonListRows count={5} style={{ marginTop: 12 }} />
+      <Skeleton width="62%" height={20} style={{ marginTop: 28 }} />
+      <View style={styles.homeGrid}>
+        <View style={styles.homeCard}>
+          <Skeleton height={168} radius={radii.lg} />
+          <Skeleton width="72%" height={14} style={{ marginTop: 10 }} />
+          <Skeleton width="54%" height={12} style={{ marginTop: 6 }} />
+        </View>
+        <View style={styles.homeCard}>
+          <Skeleton height={168} radius={radii.lg} />
+          <Skeleton width="68%" height={14} style={{ marginTop: 10 }} />
+          <Skeleton width="50%" height={12} style={{ marginTop: 6 }} />
+        </View>
+      </View>
+      <Skeleton width="56%" height={20} style={{ marginTop: 28 }} />
+      <Skeleton height={210} radius={radii.lg} style={{ marginTop: 12 }} />
+      <Skeleton width="48%" height={16} style={{ marginTop: 12 }} />
+      <Skeleton width="70%" height={12} style={{ marginTop: 8 }} />
     </View>
   );
 }
@@ -190,6 +204,14 @@ const styles = StyleSheet.create({
   },
   block: {
     marginTop: 16,
+  },
+  homeGrid: {
+    flexDirection: "row",
+    gap: 12,
+    marginTop: 12,
+  },
+  homeCard: {
+    flex: 1,
   },
   blockPad: {
     paddingHorizontal: 20,

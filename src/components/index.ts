@@ -26,6 +26,7 @@ export { PromoBanner } from "./PromoBanner";
 export { SaveSheetHost, useSaveSheet } from "./SaveSheetHost";
 export { SaveToCollectionSheet } from "./SaveToCollectionSheet";
 export { ScreenOverlay } from "./ScreenOverlay";
+export { ScrollEdge, useScrolledEdge } from "./ScrollEdge";
 export { SearchBar } from "./SearchBar";
 export { SearchResultsPanel } from "./SearchResultsPanel";
 export {
@@ -40,4 +41,5 @@ export {
     SkeletonStampGrid
 } from "./Skeleton";
 export { Stamp } from "./Stamp";
+export { UserAvatar } from "./UserAvatar";
 

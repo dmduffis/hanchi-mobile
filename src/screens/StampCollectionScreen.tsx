@@ -12,7 +12,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { fetchUserStamps, type ApiStamp } from "../api/stamps";
 import { useCommunities } from "../api/useCommunities";
-import { IconButton, Skeleton, Stamp } from "../components";
+import { IconButton, ScrollEdge, Skeleton, Stamp, useScrolledEdge } from "../components";
 import { IconArrowLeft } from "../icons";
 import {
   sortStampsNewestFirst,
@@ -25,6 +25,7 @@ import { colors, typography } from "../theme";
 export function StampCollectionScreen() {
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const { scrolled, onScroll, scrollEventThrottle } = useScrolledEdge();
   const { width } = useWindowDimensions();
   const { communities, loading: communitiesLoading } = useCommunities();
   const [stamps, setStamps] = useState<ApiStamp[]>([]);
@@ -76,9 +77,12 @@ export function StampCollectionScreen() {
         <View style={styles.backBtn} />
       </View>
 
+      <ScrollEdge visible={scrolled} />
       <ScrollView
         contentContainerStyle={[styles.scroll, { paddingHorizontal: pad }]}
         showsVerticalScrollIndicator={false}
+        onScroll={onScroll}
+        scrollEventThrottle={scrollEventThrottle}
       >
         {loading || communitiesLoading ? (
           <View style={styles.grid}>

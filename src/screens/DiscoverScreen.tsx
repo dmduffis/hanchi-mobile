@@ -9,7 +9,9 @@ import {
   IconButton,
   PrimaryButton,
   PromoBanner,
+  ScrollEdge,
   SkeletonListRows,
+  useScrolledEdge,
 } from "../components";
 import {
   IconArrowLeft,
@@ -25,6 +27,7 @@ import { colors, radii, typography } from "../theme";
 export function DiscoverScreen() {
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const { scrolled, onScroll, scrollEventThrottle } = useScrolledEdge();
   const [routes, setRoutes] = useState<ApiRouteSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -73,9 +76,12 @@ export function DiscoverScreen() {
         <View style={{ width: 40 }} />
       </View>
 
+      <ScrollEdge visible={scrolled} />
       <ScrollView
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
+        onScroll={onScroll}
+        scrollEventThrottle={scrollEventThrottle}
       >
         {loading ? (
           <View style={{ marginTop: 24 }}>

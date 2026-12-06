@@ -9,10 +9,14 @@ type SearchBarProps = {
   onChangeText?: (text: string) => void;
   onFocus?: () => void;
   onPress?: () => void;
+  /** Clears the displayed value without opening search. */
+  onClear?: () => void;
   editable?: boolean;
   autoFocus?: boolean;
   /** White fill + shadow for sitting on the map basemap. */
   elevated?: boolean;
+  /** Second line under the placeholder, for the non-editable press target. */
+  hint?: string;
 };
 
 export function SearchBar({
@@ -21,18 +25,52 @@ export function SearchBar({
   onChangeText,
   onFocus,
   onPress,
+  onClear,
   editable = true,
   autoFocus = false,
   elevated = false,
+  hint,
 }: SearchBarProps) {
   const shell = [styles.container, elevated && styles.containerElevated];
 
   if (onPress && !editable) {
+    const label = value?.trim();
     return (
-      <Pressable onPress={onPress} style={shell}>
-        <IconSearch size={18} color={colors.gray} />
-        <Text style={styles.placeholder}>{placeholder}</Text>
-      </Pressable>
+      <View style={shell}>
+        <Pressable
+          onPress={onPress}
+          style={styles.pressFill}
+          accessibilityRole="button"
+          accessibilityLabel={label || placeholder}
+        >
+          <IconSearch size={18} color={colors.gray} />
+          <View style={styles.copy}>
+            <Text
+              style={[
+                label ? styles.valueText : styles.placeholder,
+                !label && hint ? styles.placeholderLead : null,
+              ]}
+              numberOfLines={1}
+            >
+              {label || placeholder}
+            </Text>
+            {!label && hint ? (
+              <Text style={styles.hint} numberOfLines={1}>
+                {hint}
+              </Text>
+            ) : null}
+          </View>
+        </Pressable>
+        {label && onClear ? (
+          <Pressable
+            onPress={onClear}
+            hitSlop={8}
+            accessibilityLabel="Clear search"
+          >
+            <IconX size={18} color={colors.grayLight} />
+          </Pressable>
+        ) : null}
+      </View>
     );
   }
 
@@ -79,6 +117,16 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
     borderColor: colors.border,
   },
+  pressFill: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  copy: {
+    flex: 1,
+    gap: 2,
+  },
   input: {
     flex: 1,
     fontFamily: typography.body,
@@ -87,9 +135,22 @@ const styles = StyleSheet.create({
     padding: 0,
   },
   placeholder: {
-    flex: 1,
     fontFamily: typography.body,
     fontSize: 15,
     color: colors.mutedLight,
+  },
+  placeholderLead: {
+    color: colors.ink,
+    fontFamily: typography.bodyMedium,
+  },
+  hint: {
+    fontFamily: typography.body,
+    fontSize: 13,
+    color: colors.mutedLight,
+  },
+  valueText: {
+    fontFamily: typography.body,
+    fontSize: 15,
+    color: colors.ink,
   },
 });

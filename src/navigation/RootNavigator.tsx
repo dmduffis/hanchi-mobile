@@ -103,7 +103,7 @@ export function RootNavigator({
           <Stack.Screen
             name="Search"
             component={SearchScreen}
-            options={{ animation: "fade_from_bottom" }}
+            options={{ animation: "slide_from_bottom" }}
           />
           <Stack.Screen name="Discover" component={DiscoverScreen} />
           <Stack.Screen

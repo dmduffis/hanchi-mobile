@@ -3,7 +3,7 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { IconButton } from "../components";
+import { IconButton, ScrollEdge, useScrolledEdge } from "../components";
 import { AchievementBadgeTile } from "../components/AchievementBadgeTile";
 import { mockBadges } from "../data/mockBadges";
 import { IconArrowLeft } from "../icons";
@@ -13,6 +13,7 @@ import { colors, typography } from "../theme";
 export function BadgeCollectionScreen() {
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const { scrolled, onScroll, scrollEventThrottle } = useScrolledEdge();
 
   const earned = mockBadges.filter((b) => b.earned).length;
 
@@ -30,9 +31,12 @@ export function BadgeCollectionScreen() {
         <View style={styles.backBtn} />
       </View>
 
+      <ScrollEdge visible={scrolled} />
       <ScrollView
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
+        onScroll={onScroll}
+        scrollEventThrottle={scrollEventThrottle}
       >
         <Text style={styles.count}>
           {earned} of {mockBadges.length} earned

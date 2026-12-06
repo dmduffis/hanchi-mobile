@@ -24,7 +24,9 @@ import {
   ListRow,
   PhotoPlaceholder,
   PriceRatingRow,
+  ScrollEdge,
   SkeletonDetail,
+  useScrolledEdge,
 } from "../components";
 import { getCommunityCountryCode } from "../data/communityFlags";
 import {
@@ -41,6 +43,7 @@ export function RestaurantDetailScreen() {
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<RouteProp<RootStackParamList, "RestaurantDetail">>();
   const restaurantId = route.params.restaurantId;
+  const { scrolled, onScroll, scrollEventThrottle } = useScrolledEdge();
 
   const [poi, setPoi] = useState<ApiPoiDetail | null>(null);
   const [community, setCommunity] = useState<ApiCommunity | null>(null);
@@ -133,9 +136,12 @@ export function RestaurantDetailScreen() {
         />
       </View>
 
+      <ScrollEdge visible={scrolled} />
       <ScrollView
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
+        onScroll={onScroll}
+        scrollEventThrottle={scrollEventThrottle}
       >
         <View style={styles.heroWrap}>
           {poi.imageUrl ? (

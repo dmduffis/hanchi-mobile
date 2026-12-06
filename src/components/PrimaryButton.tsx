@@ -1,8 +1,10 @@
+import type { ReactNode } from "react";
 import {
   ActivityIndicator,
   Pressable,
   StyleSheet,
   Text,
+  View,
   ViewStyle,
 } from "react-native";
 
@@ -15,6 +17,8 @@ type PrimaryButtonProps = {
   loading?: boolean;
   style?: ViewStyle;
   variant?: "primary" | "ghost";
+  /** Optional leading glyph. Caller sets its color to match the label. */
+  icon?: ReactNode;
 };
 
 export function PrimaryButton({
@@ -24,6 +28,7 @@ export function PrimaryButton({
   loading = false,
   style,
   variant = "primary",
+  icon,
 }: PrimaryButtonProps) {
   const isGhost = variant === "ghost";
   return (
@@ -43,9 +48,12 @@ export function PrimaryButton({
       {loading ? (
         <ActivityIndicator color={isGhost ? colors.ink : colors.white} />
       ) : (
-        <Text style={[styles.label, isGhost && styles.ghostLabel]}>
-          {label}
-        </Text>
+        <View style={styles.content}>
+          {icon}
+          <Text style={[styles.label, isGhost && styles.ghostLabel]}>
+            {label}
+          </Text>
+        </View>
       )}
     </Pressable>
   );
@@ -68,6 +76,12 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.88,
+  },
+  content: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
   },
   label: {
     fontFamily: typography.bodySemibold,

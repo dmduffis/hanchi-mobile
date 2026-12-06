@@ -28,6 +28,25 @@ export type MainTabParamList = {
           /** Unique per tap so the same region can re-apply. */
           token: number;
         };
+        /**
+         * Address search — center the camera on a geocoded point.
+         * Does not text-filter communities the way `query` does.
+         */
+        focusAt?: {
+          latitude: number;
+          longitude: number;
+          latitudeDelta: number;
+          longitudeDelta: number;
+          label: string;
+          token: number;
+          layer?: "enclaves" | "restaurants";
+        };
+        /** Label shown in the map search pill after a place is chosen. */
+        placeLabel?: string;
+        /** Which result type the search composer was on. */
+        searchKind?: "community" | "restaurant" | "dish";
+        /** Unique per search so the same query can be run again. */
+        navToken?: number;
       }
     | undefined;
   Collections: undefined;

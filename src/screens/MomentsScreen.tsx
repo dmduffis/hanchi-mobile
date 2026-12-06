@@ -31,8 +31,11 @@ import {
   MomentPhotos,
   PrimaryButton,
   ScreenOverlay,
+  ScrollEdge,
   SearchBar,
   SkeletonListRows,
+  useScrolledEdge,
+  UserAvatar,
 } from "../components";
 import { getCommunityCountryCode } from "../data/communityFlags";
 import { filterCommunities, scoreCommunityQuery } from "../data/cultureFilters";
@@ -193,6 +196,7 @@ function dishTryToMoment(
 export function MomentsScreen() {
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const { scrolled, onScroll, scrollEventThrottle } = useScrolledEdge();
   const { profile } = useAuth();
   const { communities } = useCommunities();
   const [entries, setEntries] = useState<ApiJournalEntry[]>([]);
@@ -646,25 +650,30 @@ export function MomentsScreen() {
     <View style={styles.root}>
       <SafeAreaView style={styles.safe} edges={["top"]}>
         <View style={styles.header}>
+          <View style={styles.headerActions}>
+            <HeaderIconButton
+              onPress={openCompose}
+              style={styles.addBtn}
+              accessibilityLabel="Add a moment"
+            >
+              <IconPlus size={22} color={colors.white} />
+            </HeaderIconButton>
+          </View>
           <View style={styles.headerText}>
             <Text style={styles.title}>Moments</Text>
             <Text style={styles.subtitle}>
               Posts, check-ins, stamps, and dishes from your wanderings.
             </Text>
           </View>
-          <HeaderIconButton
-            onPress={openCompose}
-            style={styles.addBtn}
-            accessibilityLabel="Add a moment"
-          >
-            <IconPlus size={22} color={colors.white} />
-          </HeaderIconButton>
         </View>
 
+        <ScrollEdge visible={scrolled} />
         <ScrollView
           contentContainerStyle={styles.scroll}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
+          onScroll={onScroll}
+          scrollEventThrottle={scrollEventThrottle}
           onScrollBeginDrag={() => setMenuOpenId(null)}
         >
           {loading ? (
@@ -746,14 +755,17 @@ export function MomentsScreen() {
                         style={styles.cardTopMain}
                       >
                         <View style={styles.avatarWrap}>
-                          <View
-                            style={[
-                              styles.avatar,
-                              item.kind === "own" && styles.avatarOwn,
-                            ]}
-                          >
-                            <Text style={styles.avatarText}>{initial}</Text>
-                          </View>
+                          {item.kind === "own" ? (
+                            <UserAvatar
+                              size={AVATAR}
+                              name={displayName}
+                              backgroundColor={colors.forest}
+                            />
+                          ) : (
+                            <View style={styles.avatar}>
+                              <Text style={styles.avatarText}>{initial}</Text>
+                            </View>
+                          )}
                           {item.authorCountryCode || item.authorFlag ? (
                             <View style={styles.flagBadge}>
                               <CircularFlag
@@ -1207,15 +1219,17 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
   },
   header: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 12,
     paddingHorizontal: 20,
     marginTop: 8,
     marginBottom: 16,
   },
+  headerActions: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    zIndex: 2,
+  },
   headerText: {
-    flex: 1,
+    marginTop: 12,
   },
   title: {
     fontFamily: typography.display,
@@ -1238,8 +1252,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.ink,
     alignItems: "center",
     justifyContent: "center",
-    marginTop: 2,
-    flexShrink: 0,
     zIndex: 2,
   },
   card: {
@@ -1328,9 +1340,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.grayLight,
     alignItems: "center",
     justifyContent: "center",
-  },
-  avatarOwn: {
-    backgroundColor: colors.forest,
   },
   flagBadge: {
     position: "absolute",

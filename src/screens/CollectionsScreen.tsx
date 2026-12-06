@@ -18,7 +18,7 @@ import {
   listMyCollections,
   type ApiCollectionSummary,
 } from "../api/collections";
-import { HeaderIconButton, ScreenOverlay } from "../components";
+import { HeaderIconButton, ScreenOverlay, ScrollEdge, useScrolledEdge } from "../components";
 import { IconBookmark, IconPlus } from "../icons";
 import { toUserFacingError } from "../lib/userFacingError";
 import type { RootStackParamList } from "../navigation/types";
@@ -27,6 +27,7 @@ import { colors, radii, typography } from "../theme";
 export function CollectionsScreen() {
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const { scrolled, onScroll, scrollEventThrottle } = useScrolledEdge();
   const [mine, setMine] = useState<ApiCollectionSummary[]>([]);
   const [following, setFollowing] = useState<ApiCollectionSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -93,19 +94,24 @@ export function CollectionsScreen() {
     <View style={styles.root}>
       <SafeAreaView style={styles.safe} edges={["top"]}>
         <View style={styles.header}>
+          <View style={styles.headerActions}>
+            <HeaderIconButton
+              onPress={() => setCreating(true)}
+              style={styles.addBtn}
+              accessibilityLabel="Create collection"
+            >
+              <IconPlus size={22} color={colors.white} />
+            </HeaderIconButton>
+          </View>
           <Text style={styles.title}>Collections</Text>
-          <HeaderIconButton
-            onPress={() => setCreating(true)}
-            style={styles.addBtn}
-            accessibilityLabel="Create collection"
-          >
-            <IconPlus size={20} color={colors.white} />
-          </HeaderIconButton>
         </View>
 
+        <ScrollEdge visible={scrolled} />
         <ScrollView
           contentContainerStyle={styles.scroll}
           showsVerticalScrollIndicator={false}
+          onScroll={onScroll}
+          scrollEventThrottle={scrollEventThrottle}
         >
           {loading ? (
             <Text style={styles.muted}>Loading…</Text>
@@ -241,12 +247,15 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   safe: { flex: 1, backgroundColor: colors.background },
   header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
     paddingHorizontal: 20,
     paddingTop: 8,
     paddingBottom: 12,
+  },
+  headerActions: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    marginBottom: 12,
+    zIndex: 2,
   },
   title: {
     fontFamily: typography.display,
@@ -262,7 +271,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.ink,
     alignItems: "center",
     justifyContent: "center",
-    flexShrink: 0,
     zIndex: 2,
   },
   scroll: { paddingHorizontal: 20, paddingBottom: 40 },

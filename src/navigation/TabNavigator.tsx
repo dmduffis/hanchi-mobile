@@ -1,5 +1,8 @@
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
+import { StyleSheet } from "react-native";
 
+import { useAuth } from "../auth/AuthContext";
+import { UserAvatar } from "../components/UserAvatar";
 import {
   IconBook2,
   IconBookmark,
@@ -27,6 +30,9 @@ const TAB_ICONS: Record<keyof MainTabParamList, Icon> = {
 };
 
 export function TabNavigator() {
+  const { profile } = useAuth();
+  const avatarUrl = profile?.avatarUrl?.trim() || null;
+
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
@@ -43,7 +49,18 @@ export function TabNavigator() {
           fontFamily: typography.bodyMedium,
           fontSize: 10,
         },
-        tabBarIcon: ({ color }) => {
+        tabBarIcon: ({ color, focused }) => {
+          if (route.name === "Profile" && avatarUrl) {
+            return (
+              <UserAvatar
+                size={24}
+                uri={avatarUrl}
+                style={
+                  focused ? styles.tabAvatarFocused : styles.tabAvatar
+                }
+              />
+            );
+          }
           const TabIcon = TAB_ICONS[route.name];
           return <TabIcon size={22} color={color} />;
         },
@@ -61,3 +78,14 @@ export function TabNavigator() {
     </Tab.Navigator>
   );
 }
+
+const styles = StyleSheet.create({
+  tabAvatar: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  },
+  tabAvatarFocused: {
+    borderWidth: 1.5,
+    borderColor: colors.ink,
+  },
+});

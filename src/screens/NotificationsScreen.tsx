@@ -2,7 +2,7 @@ import { useNavigation } from "@react-navigation/native";
 import { FlatList, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { IconButton } from "../components";
+import { IconButton, ScrollEdge, useScrolledEdge } from "../components";
 import { mockNotifications } from "../data/mockPassport";
 import {
   IconArrowLeft,
@@ -26,6 +26,7 @@ const iconMap: Record<AppNotification["icon"], Icon> = {
 
 export function NotificationsScreen() {
   const navigation = useNavigation();
+  const { scrolled, onScroll, scrollEventThrottle } = useScrolledEdge();
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
@@ -41,10 +42,13 @@ export function NotificationsScreen() {
         <View style={{ width: 40 }} />
       </View>
 
+      <ScrollEdge visible={scrolled} />
       <FlatList
         data={mockNotifications}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
+        onScroll={onScroll}
+        scrollEventThrottle={scrollEventThrottle}
         renderItem={({ item }) => {
           const NotificationIcon = iconMap[item.icon];
           return (

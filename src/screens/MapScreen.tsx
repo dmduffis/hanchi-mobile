@@ -195,15 +195,16 @@ export function MapScreen() {
   const [mode, setMode] = useState<BottomMode>("cards");
   const [activeIndex, setActiveIndex] = useState(0);
   const [query, setQuery] = useState("");
+  /** Place chosen from search (address or community) — not a text filter. */
+  const [placeLabel, setPlaceLabel] = useState("");
   const [culture, setCulture] = useState<CultureFilterId>("all");
   const [globalResults, setGlobalResults] = useState<SearchResult[]>([]);
   const [globalSearchLoading, setGlobalSearchLoading] = useState(false);
   const [searchKind, setSearchKind] = useState<SearchKindFilter>("all");
   const [resultsOpen, setResultsOpen] = useState(false);
-  const [searchAutoFocus, setSearchAutoFocus] = useState(false);
-  /** Bump to remount SearchBar so autoFocus works when Map is already mounted. */
-  const [searchFocusKey, setSearchFocusKey] = useState(0);
   const appliedFocusKey = useRef<string | null>(null);
+  /** Kind to apply once the incoming query lands (avoids a same-tick reset). */
+  const pendingSearchKind = useRef<SearchKindFilter | null>(null);
   /** Skip one search fly-to after Home deep-link aims the camera. */
   const skipSearchFlyTo = useRef(false);
   /** Last query/culture we already flew to — don't re-fly while the user pans. */
@@ -382,13 +383,16 @@ export function MapScreen() {
     const focusSearch = route.params?.focusSearch === true;
     const expand = route.params?.expandRestaurants;
     const openAt = route.params?.openAt;
+    const focusAt = route.params?.focusAt;
+    const incomingKind = route.params?.searchKind;
     if (
       !focusId &&
       !incomingQuery &&
       !showResults &&
       !focusSearch &&
       !expand &&
-      !openAt
+      !openAt &&
+      !focusAt
     ) {
       return;
     }
@@ -397,7 +401,7 @@ export function MapScreen() {
       return;
     }
 
-    const key = `${focusId ?? ""}|${incomingQuery ?? ""}|${showResults}|${focusSearch}|${expand?.communityId ?? ""}|${openAt?.token ?? ""}`;
+    const key = `${focusId ?? ""}|${incomingQuery ?? ""}|${showResults}|${focusSearch}|${expand?.communityId ?? ""}|${openAt?.token ?? ""}|${focusAt?.token ?? ""}|${route.params?.navToken ?? ""}`;
     if (appliedFocusKey.current === key) return;
     appliedFocusKey.current = key;
 
@@ -409,6 +413,10 @@ export function MapScreen() {
         focusSearch: undefined,
         expandRestaurants: undefined,
         openAt: undefined,
+        focusAt: undefined,
+        placeLabel: undefined,
+        searchKind: undefined,
+        navToken: undefined,
       });
     };
 
@@ -422,6 +430,7 @@ export function MapScreen() {
       setRestaurantSheetExpanded(false);
       selectedIdRef.current = null;
       setQuery("");
+      setPlaceLabel("");
       setResultsOpen(false);
       setGlobalResults([]);
       setSearchKind("all");
@@ -463,6 +472,53 @@ export function MapScreen() {
       };
       requestAnimationFrame(applyHomeCamera);
       setTimeout(applyHomeCamera, 400);
+      clearRouteParams();
+      return;
+    }
+
+    if (focusAt) {
+      suppressAutoLocationFit.current = true;
+      setFocusedCommunityId(null);
+      setFoodCommunityFilter(null);
+      setFoodEthnicityFilter(null);
+      setFocusRestaurantId(null);
+      setRestaurantSheetExpanded(false);
+      selectedIdRef.current = null;
+      setQuery("");
+      setPlaceLabel(focusAt.label);
+      setResultsOpen(false);
+      setGlobalResults([]);
+      setSearchKind("all");
+      setCulture("all");
+      setMode("cards");
+      setLayer(focusAt.layer === "restaurants" ? "restaurants" : "enclaves");
+      skipSearchFlyTo.current = true;
+      lastSearchFlyIntent.current = "";
+
+      const nextRegion = {
+        latitude: focusAt.latitude,
+        longitude: focusAt.longitude,
+        latitudeDelta: focusAt.latitudeDelta,
+        longitudeDelta: focusAt.longitudeDelta,
+      };
+      regionRef.current = nextRegion;
+      setRegion(nextRegion);
+      setBootRegion(nextRegion);
+      fittedLocationKey.current = appliedLocationKey.current;
+      const applyAddressCamera = () => {
+        moveCamera(() =>
+          mapRef.current?.animateToCoordinate(
+            focusAt.latitude,
+            focusAt.longitude,
+            {
+              latitudeDelta: focusAt.latitudeDelta,
+              longitudeDelta: focusAt.longitudeDelta,
+            },
+          ),
+        );
+      };
+      requestAnimationFrame(applyAddressCamera);
+      setTimeout(applyAddressCamera, 400);
       clearRouteParams();
       return;
     }
@@ -516,19 +572,27 @@ export function MapScreen() {
       return;
     }
 
-    if (focusSearch) {
-      setSearchFocusKey((k) => k + 1);
-      setSearchAutoFocus(true);
-      setResultsOpen(true);
-      setLayer("enclaves");
+    if (focusSearch && !focusId && !incomingQuery) {
+      clearRouteParams();
+      navigation.navigate("Search");
+      return;
     }
 
     if (incomingQuery) {
       skipSearchFlyTo.current = true;
       lastSearchFlyIntent.current = `all|${incomingQuery.toLowerCase()}`;
+      setPlaceLabel("");
       setQuery(incomingQuery);
-      setLayer("enclaves");
       setCulture("all");
+      if (incomingKind === "restaurant" || incomingKind === "dish") {
+        pendingSearchKind.current = incomingKind;
+        setLayer("restaurants");
+      } else if (incomingKind === "community") {
+        pendingSearchKind.current = "community";
+        setLayer("enclaves");
+      } else {
+        setLayer("enclaves");
+      }
       // Keep query in the bar; only open dropdown when explicitly requested.
       setResultsOpen(showResults && !focusId);
     } else if (showResults && !focusId) {
@@ -543,7 +607,12 @@ export function MapScreen() {
       lastSearchFlyIntent.current = `all|${(incomingQuery ?? target.name).toLowerCase()}`;
       setFocusedCommunityId(target.id);
       setLayer("enclaves");
+      setMode("cards");
       setResultsOpen(false);
+      if (!incomingQuery) {
+        setQuery("");
+        setPlaceLabel(route.params?.placeLabel ?? target.name);
+      }
       fittedLocationKey.current = appliedLocationKey.current;
       requestAnimationFrame(() => {
         moveCamera(() =>
@@ -564,6 +633,10 @@ export function MapScreen() {
     route.params?.focusSearch,
     route.params?.expandRestaurants,
     route.params?.openAt,
+    route.params?.focusAt,
+    route.params?.navToken,
+    route.params?.searchKind,
+    route.params?.placeLabel,
     communities,
     loading,
     bootRegion,
@@ -581,6 +654,12 @@ export function MapScreen() {
       setGlobalSearchLoading(false);
       setSearchKind("all");
       return;
+    }
+
+    const kind = pendingSearchKind.current;
+    if (kind) {
+      pendingSearchKind.current = null;
+      setSearchKind(kind);
     }
 
     const handle = setTimeout(async () => {
@@ -1168,6 +1247,9 @@ export function MapScreen() {
       // Explicit locate — resume auto-fit for future profile location changes.
       suppressAutoLocationFit.current = false;
       lastSearchFlyIntent.current = "";
+      setPlaceLabel("");
+      setQuery("");
+      setResultsOpen(false);
       const key = mapLocationKey("gps", region.latitude, region.longitude);
       appliedLocationKey.current = key;
       fittedLocationKey.current = key;
@@ -1339,19 +1421,17 @@ export function MapScreen() {
         <View style={styles.searchRow}>
           <View style={styles.searchFlex}>
             <SearchBar
-              key={`map-search-${searchFocusKey}`}
-              value={query}
-              autoFocus={searchAutoFocus}
+              editable={false}
               elevated
-              placeholder="Search communities, dishes…"
-              onFocus={() => {
-                if (query.trim()) setResultsOpen(true);
-              }}
-              onChangeText={(text) => {
-                if (searchAutoFocus) setSearchAutoFocus(false);
-                setQuery(text);
-                if (text.trim()) setResultsOpen(true);
-                else setResultsOpen(false);
+              value={query.trim() ? query : placeLabel}
+              placeholder="Search communities or an address"
+              onPress={() => navigation.navigate("Search")}
+              onClear={() => {
+                setQuery("");
+                setPlaceLabel("");
+                setResultsOpen(false);
+                setGlobalResults([]);
+                setSearchKind("all");
               }}
             />
           </View>
@@ -1837,7 +1917,11 @@ export function MapScreen() {
               <View style={styles.sheetHeaderText}>
                 <Text style={styles.sheetTitle} numberOfLines={2}>
                   {layer === "enclaves"
-                    ? "Communities on the map"
+                    ? inViewCommunities.length === 0 &&
+                      nearbySuggestions.length > 0 &&
+                      !filtersExcludeEverything
+                      ? "Nearest to here"
+                      : "Communities on the map"
                     : foodCommunityFilter
                       ? foodCommunityFilter.name
                       : "Restaurants nearby"}
@@ -1845,7 +1929,12 @@ export function MapScreen() {
                 <Text style={styles.sheetSub}>
                   {layer === "restaurants" && foodCommunityFilter
                     ? `${filteredFood.length} restaurant${filteredFood.length === 1 ? "" : "s"} in this community`
-                    : filterLabel}
+                    : layer === "enclaves" &&
+                        inViewCommunities.length === 0 &&
+                        nearbySuggestions.length > 0 &&
+                        !filtersExcludeEverything
+                      ? `${nearbySuggestions.length} closest`
+                      : filterLabel}
                 </Text>
               </View>
               <IconButton
@@ -1868,16 +1957,16 @@ export function MapScreen() {
                 contentContainerStyle={styles.listContent}
                 ListEmptyComponent={
                   <View style={styles.suggestWrap}>
-                    <Text style={styles.suggestTitle}>
-                      {filtersExcludeEverything
-                        ? "No communities match these filters"
-                        : "No communities in this map area"}
-                    </Text>
-                    <Text style={styles.suggestSub}>
-                      {filtersExcludeEverything
-                        ? "Try clearing filters, or explore what's nearby."
-                        : "Here are the closest ones you might like."}
-                    </Text>
+                    {filtersExcludeEverything ? (
+                      <>
+                        <Text style={styles.suggestTitle}>
+                          No communities match these filters
+                        </Text>
+                        <Text style={styles.suggestSub}>
+                          Try clearing filters, or explore what's nearby.
+                        </Text>
+                      </>
+                    ) : null}
                     {filtersExcludeEverything || culture !== "all" || query ? (
                       <Pressable
                         onPress={() => {
@@ -1891,6 +1980,11 @@ export function MapScreen() {
                     ) : null}
                     {nearbySuggestions.length > 0 ? (
                       <>
+                        {filtersExcludeEverything ? (
+                          <Text style={styles.suggestSection}>
+                            Nearest to here
+                          </Text>
+                        ) : null}
                         <Pressable
                           style={styles.suggestMapBtn}
                           onPress={showSuggestionsOnMap}
@@ -1901,9 +1995,6 @@ export function MapScreen() {
                             Show nearest on map
                           </Text>
                         </Pressable>
-                        <Text style={styles.suggestSection}>
-                          Closest to here
-                        </Text>
                         {nearbySuggestions.map(({ community, miles }) => (
                           <ListRow
                             key={community.id}
