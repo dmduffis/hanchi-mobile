@@ -171,4 +171,54 @@ export const METRO_PRESETS: MetroPreset[] = [
       longitudeDelta: 0.4,
     },
   },
+  {
+    id: "philadelphia",
+    label: "Philadelphia",
+    region: {
+      latitude: 39.96,
+      longitude: -75.16,
+      latitudeDelta: 0.28,
+      longitudeDelta: 0.28,
+    },
+  },
+  {
+    id: "pittsburgh",
+    label: "Pittsburgh",
+    region: {
+      latitude: 40.44,
+      longitude: -79.98,
+      latitudeDelta: 0.22,
+      longitudeDelta: 0.22,
+    },
+  },
+  {
+    id: "charlotte",
+    label: "Charlotte",
+    region: {
+      latitude: 35.25,
+      longitude: -80.78,
+      latitudeDelta: 0.28,
+      longitudeDelta: 0.28,
+    },
+  },
+  {
+    id: "triangle",
+    label: "Raleigh–Durham",
+    region: {
+      latitude: 35.88,
+      longitude: -78.75,
+      latitudeDelta: 0.45,
+      longitudeDelta: 0.45,
+    },
+  },
+  {
+    id: "hickory",
+    label: "Hickory",
+    region: {
+      latitude: 35.73,
+      longitude: -81.34,
+      latitudeDelta: 0.3,
+      longitudeDelta: 0.3,
+    },
+  },
 ];
