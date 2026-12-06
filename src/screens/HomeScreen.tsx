@@ -244,37 +244,37 @@ export function HomeScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
+      <View style={styles.header}>
+        <View style={styles.headerCopy}>
+          <Text style={styles.greeting}>{getGreeting()}</Text>
+          <Text style={styles.subGreeting}>Ready to explore nearby?</Text>
+        </View>
+        <View style={styles.headerActions}>
+          <HeaderIconButton
+            onPress={() => navigation.navigate("Notifications")}
+            style={styles.iconBtn}
+            accessibilityLabel="Notifications"
+          >
+            <IconBell size={22} color={colors.ink} />
+          </HeaderIconButton>
+          <HeaderIconButton
+            onPress={() =>
+              navigation.navigate("MainTabs", { screen: "Profile" })
+            }
+            style={styles.avatar}
+            accessibilityLabel="Account"
+          >
+            <Text style={styles.avatarText}>A</Text>
+          </HeaderIconButton>
+        </View>
+      </View>
+
       <ScrollView
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
       >
-        <View style={styles.header}>
-          <View style={styles.headerCopy}>
-            <Text style={styles.greeting}>{getGreeting()}</Text>
-            <Text style={styles.subGreeting}>Ready to explore nearby?</Text>
-          </View>
-          <View style={styles.headerActions}>
-            <HeaderIconButton
-              onPress={() => navigation.navigate("Notifications")}
-              style={styles.iconBtn}
-              accessibilityLabel="Notifications"
-            >
-              <IconBell size={22} color={colors.ink} />
-            </HeaderIconButton>
-            <HeaderIconButton
-              onPress={() =>
-                navigation.navigate("MainTabs", { screen: "Profile" })
-              }
-              style={styles.avatar}
-              accessibilityLabel="Account"
-            >
-              <Text style={styles.avatarText}>A</Text>
-            </HeaderIconButton>
-          </View>
-        </View>
-
         <SearchBar
           value={query}
           onChangeText={setQuery}
@@ -459,9 +459,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "flex-start",
+    paddingHorizontal: 20,
     marginBottom: 16,
     marginTop: 8,
     gap: 12,
+    zIndex: 2,
   },
   headerCopy: {
     flex: 1,

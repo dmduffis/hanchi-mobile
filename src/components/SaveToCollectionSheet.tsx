@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   Image,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -21,6 +20,7 @@ import {
 } from "../api/collections";
 import { IconCheck, IconX } from "../icons";
 import { IconButton } from "./IconButton";
+import { ScreenOverlay } from "./ScreenOverlay";
 import { toUserFacingError } from "../lib/userFacingError";
 import { colors, radii, typography } from "../theme";
 
@@ -122,12 +122,7 @@ export function SaveToCollectionSheet({
   };
 
   return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      presentationStyle="fullScreen"
-      onRequestClose={onClose}
-    >
+    <ScreenOverlay visible={visible}>
       <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
         <View style={styles.header}>
           <View style={{ width: 28 }} />
@@ -278,7 +273,7 @@ export function SaveToCollectionSheet({
           )}
         </View>
       </SafeAreaView>
-    </Modal>
+    </ScreenOverlay>
   );
 }
 

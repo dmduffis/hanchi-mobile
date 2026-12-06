@@ -360,39 +360,37 @@ export function ProfileScreen() {
   return (
     <View style={styles.root}>
       <SafeAreaView style={styles.safe} edges={["top"]}>
+        <View style={styles.topBar}>
+          {publicPreview ? (
+            <Pressable
+              onPress={() => setPublicPreview(false)}
+              hitSlop={8}
+              style={styles.previewBanner}
+            >
+              <Text style={styles.previewBannerText}>
+                Viewing as others · Done
+              </Text>
+            </Pressable>
+          ) : (
+            <View style={{ flex: 1 }} />
+          )}
+          {isOwnProfile ? (
+            <HeaderIconButton
+              onPress={() => setSettingsOpen(true)}
+              style={styles.settingsBtn}
+              accessibilityLabel="Settings"
+            >
+              <IconSetting size={22} color={colors.ink} />
+            </HeaderIconButton>
+          ) : (
+            <View style={styles.settingsBtn} />
+          )}
+        </View>
         <ScrollView
           contentContainerStyle={styles.scroll}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          {/* Top actions */}
-          <View style={styles.topBar}>
-            {publicPreview ? (
-              <Pressable
-                onPress={() => setPublicPreview(false)}
-                hitSlop={8}
-                style={styles.previewBanner}
-              >
-                <Text style={styles.previewBannerText}>
-                  Viewing as others · Done
-                </Text>
-              </Pressable>
-            ) : (
-              <View style={{ flex: 1 }} />
-            )}
-            {isOwnProfile ? (
-              <HeaderIconButton
-                onPress={() => setSettingsOpen(true)}
-                style={styles.settingsBtn}
-                accessibilityLabel="Settings"
-              >
-                <IconSetting size={22} color={colors.ink} />
-              </HeaderIconButton>
-            ) : (
-              <View style={styles.settingsBtn} />
-            )}
-          </View>
-
           {/* Header */}
           <View style={styles.headerRow}>
             <Pressable
@@ -1019,9 +1017,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "flex-end",
+    paddingHorizontal: 20,
     marginTop: 2,
     marginBottom: 8,
     gap: 8,
+    zIndex: 2,
   },
   previewBanner: {
     flex: 1,

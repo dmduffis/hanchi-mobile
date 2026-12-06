@@ -1,11 +1,6 @@
 import type { ReactNode } from "react";
-import {
-  Pressable,
-  StyleSheet,
-  View,
-  type StyleProp,
-  type ViewStyle,
-} from "react-native";
+import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { Pressable } from "react-native-gesture-handler";
 
 type Props = {
   onPress?: () => void;
@@ -19,11 +14,20 @@ type Props = {
   hitPadding?: number;
 };
 
+function hitBox(style: StyleProp<ViewStyle>, hitPadding: number) {
+  const flat = StyleSheet.flatten(style);
+  const width = typeof flat?.width === "number" ? flat.width : 40;
+  const height = typeof flat?.height === "number" ? flat.height : 40;
+  return {
+    width: width + hitPadding * 2,
+    height: height + hitPadding * 2,
+  };
+}
+
 /**
- * SDK 58 / RN 0.88-safe icon control.
- * - Square Pressable owns the gesture
- * - Circle / filled chrome is an inner View with pointerEvents="none"
- * - Never nest inside another Pressable that also needs the same tap
+ * Header / circle actions. Uses gesture-handler Pressable (native button)
+ * so taps still land in the top-right under GestureHandlerRootView + RN 0.88.
+ * Circle chrome is visual-only; the hit target stays a rectangle.
  */
 export function IconButton({
   onPress,
@@ -34,18 +38,19 @@ export function IconButton({
   disabled = false,
   hitPadding = 0,
 }: Props) {
+  const inactive = disabled || !onPress;
   return (
     <Pressable
-      onPress={onPress}
-      disabled={disabled || !onPress}
+      onPress={inactive ? undefined : () => onPress?.()}
+      disabled={inactive}
       hitSlop={hitSlop}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      style={({ pressed }) => [
+      collapsable={false}
+      style={[
         styles.hit,
-        hitPadding > 0 && { padding: hitPadding },
-        pressed && !disabled && styles.pressed,
-        disabled && styles.disabled,
+        hitBox(style, hitPadding),
+        inactive && styles.disabled,
       ]}
     >
       <View style={[styles.chrome, style]} pointerEvents="none">
@@ -64,9 +69,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     overflow: "hidden",
-  },
-  pressed: {
-    opacity: 0.72,
   },
   disabled: {
     opacity: 0.45,

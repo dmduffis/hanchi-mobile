@@ -20,7 +20,6 @@ import MapView, {
   type Region,
 } from "react-native-maps";
 
-import { NYC_REGION } from "../data/mapDefaults";
 import {
   getCommunityCountryCode,
   getCommunityFlag,
@@ -29,9 +28,12 @@ import {
   primaryEthnicityCountryCode,
   primaryEthnicityEmoji,
 } from "../data/ethnicityFlags";
+import { NYC_REGION } from "../data/mapDefaults";
 import { colors, typography } from "../theme";
 import type { Community } from "../types";
 import { CircularFlag } from "./CircularFlag";
+import { clusterByGrid } from "../lib/mapClustering";
+import { MapClusterMarker } from "./MapClusterMarker";
 import { MapFlagPin } from "./MapFlagPin";
 
 export type MapRegion = Region;
@@ -231,6 +233,11 @@ function buildRestaurantMapItems(
   return items;
 }
 
+/** Below this latitudeDelta every community gets its own pin. */
+const COMMUNITY_SOLO_LAT_DELTA = 0.08;
+/** Target grid density across the viewport when clustering communities. */
+const COMMUNITY_GRID_CELLS = 6;
+
 function makeCluster(
   id: string,
   members: MapRestaurant[],
@@ -361,14 +368,20 @@ export const CommunityMap = forwardRef<CommunityMapHandle, CommunityMapProps>(
       [communities, region],
     );
 
-    const communityMarkers = useMemo(() => {
-      if (!selectedId) return visibleCommunities;
-      if (visibleCommunities.some((c) => c.id === selectedId)) {
-        return visibleCommunities;
+    const communityMapItems = useMemo(() => {
+      let base = visibleCommunities;
+      if (selectedId && !base.some((c) => c.id === selectedId)) {
+        const selected = communities.find((c) => c.id === selectedId);
+        if (selected) base = [...base, selected];
       }
-      const selected = communities.find((c) => c.id === selectedId);
-      return selected ? [...visibleCommunities, selected] : visibleCommunities;
-    }, [visibleCommunities, selectedId, communities]);
+      if (region.latitudeDelta <= COMMUNITY_SOLO_LAT_DELTA) {
+        return base.map((item) => ({ kind: "pin" as const, item }));
+      }
+      return clusterByGrid(base, region, {
+        cells: COMMUNITY_GRID_CELLS,
+        pinnedIds: selectedId ? [selectedId] : [],
+      });
+    }, [visibleCommunities, selectedId, communities, region]);
 
     // Parent passes in-view restaurants; cluster when zoomed out.
     const restaurantMapItems = useMemo(() => {
@@ -395,7 +408,9 @@ export const CommunityMap = forwardRef<CommunityMapHandle, CommunityMapProps>(
       onRegionChangeComplete?.(next);
     };
 
-    const zoomToCluster = (members: MapRestaurant[]) => {
+    const zoomToCluster = (
+      members: { latitude: number; longitude: number }[],
+    ) => {
       const coords = members.map((m) => ({
         latitude: m.latitude,
         longitude: m.longitude,
@@ -436,18 +451,27 @@ export const CommunityMap = forwardRef<CommunityMapHandle, CommunityMapProps>(
         showsMyLocationButton={false}
       >
         {layer === "enclaves"
-          ? communityMarkers.map((c) => (
-              <FlagMarker
-                key={c.id}
-                community={c}
-                selected={c.id === selectedId}
-                refreshToken={filterKey}
-                onPress={onMarkerPress}
-              />
-            ))
+          ? communityMapItems.map((item) =>
+              item.kind === "cluster" ? (
+                <MapClusterMarker
+                  key={item.id}
+                  cluster={item}
+                  refreshToken={filterKey}
+                  onPress={() => zoomToCluster(item.members)}
+                />
+              ) : (
+                <FlagMarker
+                  key={item.item.id}
+                  community={item.item}
+                  selected={item.item.id === selectedId}
+                  refreshToken={filterKey}
+                  onPress={onMarkerPress}
+                />
+              ),
+            )
           : restaurantMapItems.map((item) =>
               item.kind === "cluster" ? (
-                <ClusterMarker
+                <MapClusterMarker
                   key={item.id}
                   cluster={item}
                   refreshToken={filterKey}
@@ -510,52 +534,6 @@ function FlagMarker({
           size={selected ? 40 : 34}
           selected={selected}
         />
-      </View>
-    </Marker>
-  );
-}
-
-function ClusterMarker({
-  cluster,
-  refreshToken,
-  onPress,
-}: {
-  cluster: Extract<RestaurantMapItem, { kind: "cluster" }>;
-  refreshToken: string;
-  onPress?: () => void;
-}) {
-  const [tracksViewChanges, setTracksViewChanges] = useState(true);
-  const size = cluster.count >= 40 ? 44 : cluster.count >= 15 ? 38 : 32;
-
-  useEffect(() => {
-    setTracksViewChanges(true);
-    const id = setTimeout(() => setTracksViewChanges(false), 700);
-    return () => clearTimeout(id);
-  }, [cluster.count, refreshToken, size]);
-
-  return (
-    <Marker
-      identifier={cluster.id}
-      coordinate={{
-        latitude: cluster.latitude,
-        longitude: cluster.longitude,
-      }}
-      anchor={{ x: 0.5, y: 0.5 }}
-      tracksViewChanges={tracksViewChanges}
-      onPress={(e) => {
-        e.stopPropagation?.();
-        onPress?.();
-      }}
-    >
-      <View
-        style={[
-          styles.cluster,
-          { width: size, height: size, borderRadius: size / 2 },
-        ]}
-        collapsable={false}
-        pointerEvents="none"
-      >
-        <Text style={styles.clusterText}>{cluster.count}</Text>
       </View>
     </Marker>
   );
@@ -664,23 +642,6 @@ const styles = StyleSheet.create({
   markerWrap: {
     alignItems: "center",
     justifyContent: "center",
-  },
-  cluster: {
-    backgroundColor: colors.forest,
-    borderWidth: 2.5,
-    borderColor: colors.white,
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#000",
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 4,
-  },
-  clusterText: {
-    fontFamily: typography.bodySemibold,
-    fontSize: 12,
-    color: colors.white,
   },
   fallback: {
     flex: 1,

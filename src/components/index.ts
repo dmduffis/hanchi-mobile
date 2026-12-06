@@ -23,6 +23,7 @@ export { PhotoPlaceholder } from "./PhotoPlaceholder";
 export { PriceRatingRow } from "./PriceRatingRow";
 export { PrimaryButton } from "./PrimaryButton";
 export { PromoBanner } from "./PromoBanner";
+export { SaveSheetHost, useSaveSheet } from "./SaveSheetHost";
 export { SaveToCollectionSheet } from "./SaveToCollectionSheet";
 export { ScreenOverlay } from "./ScreenOverlay";
 export { SearchBar } from "./SearchBar";

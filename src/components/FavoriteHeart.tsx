@@ -10,6 +10,7 @@ import {
 import { IconBookmark, IconBookmarkFilled } from "../icons";
 import { colors } from "../theme";
 import { IconButton } from "./IconButton";
+import { useSaveSheet } from "./SaveSheetHost";
 import { SaveToCollectionSheet } from "./SaveToCollectionSheet";
 
 type FavoriteHeartProps = {
@@ -40,6 +41,7 @@ export function FavoriteHeart({
   const [saved, setSaved] = useState(initialFavorited ?? false);
   const [busy, setBusy] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const saveSheet = useSaveSheet();
   const busyRef = useRef(false);
   const savedRef = useRef(saved);
   savedRef.current = saved;
@@ -71,7 +73,15 @@ export function FavoriteHeart({
     try {
       const lists = await listMyCollections().catch(() => [] as const);
       if (lists.length >= 2) {
-        setSheetOpen(true);
+        const onSaved = (next: boolean) => {
+          setSaved(next);
+          onFavoritedChange?.(next);
+        };
+        if (saveSheet) {
+          saveSheet.open({ type, targetId, onSaved });
+        } else {
+          setSheetOpen(true);
+        }
         return;
       }
 
@@ -83,7 +93,15 @@ export function FavoriteHeart({
       if (result.needsPicker) {
         setSaved(previous);
         onFavoritedChange?.(previous);
-        setSheetOpen(true);
+        const onSaved = (next: boolean) => {
+          setSaved(next);
+          onFavoritedChange?.(next);
+        };
+        if (saveSheet) {
+          saveSheet.open({ type, targetId, onSaved });
+        } else {
+          setSheetOpen(true);
+        }
         return;
       }
       setSaved(result.saved);
@@ -95,7 +113,7 @@ export function FavoriteHeart({
       busyRef.current = false;
       setBusy(false);
     }
-  }, [type, targetId, onFavoritedChange]);
+  }, [type, targetId, onFavoritedChange, saveSheet]);
 
   const diameter = Math.max(size + (circled ? 16 : 12), circled ? 36 : 32);
 
@@ -118,16 +136,18 @@ export function FavoriteHeart({
           <IconBookmark size={size} color={colors.grayLight} />
         )}
       </IconButton>
-      <SaveToCollectionSheet
-        visible={sheetOpen}
-        type={type}
-        targetId={targetId}
-        onClose={() => setSheetOpen(false)}
-        onSaved={(next) => {
-          setSaved(next);
-          onFavoritedChange?.(next);
-        }}
-      />
+      {saveSheet ? null : (
+        <SaveToCollectionSheet
+          visible={sheetOpen}
+          type={type}
+          targetId={targetId}
+          onClose={() => setSheetOpen(false)}
+          onSaved={(next) => {
+            setSaved(next);
+            onFavoritedChange?.(next);
+          }}
+        />
+      )}
     </>
   );
 }
