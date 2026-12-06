@@ -2,6 +2,7 @@ import {
   WIKI_COMMUNITY_COUNTRY_CODES,
   WIKI_COMMUNITY_FLAGS,
 } from "./generated/wikipediaCommunityMeta";
+import { countryCodeFromFlagEmoji } from "./worldCountries";
 
 /** One primary flag per enclave pin — multi-group affinities show as chips on cards. */
 export const COMMUNITY_FLAGS: Record<string, string> = {
@@ -511,15 +512,29 @@ export function getCommunityFlag(communityId: string, fallback = "🏳️"): str
 
 export function getCommunityCountryCode(
   communityId: string,
+  flagEmoji?: string | null,
 ): string | undefined {
   if (Object.prototype.hasOwnProperty.call(COMMUNITY_COUNTRY_CODES, communityId)) {
     return COMMUNITY_COUNTRY_CODES[communityId];
   }
-  // Curated emoji pin without an ISO code — don't fall back to a wrong wiki nation.
-  if (Object.prototype.hasOwnProperty.call(COMMUNITY_FLAGS, communityId)) {
+  // Curated empty string = plain pin (no nation / religious glyph).
+  if (
+    Object.prototype.hasOwnProperty.call(COMMUNITY_FLAGS, communityId) &&
+    !COMMUNITY_FLAGS[communityId]
+  ) {
     return undefined;
   }
-  return WIKI_COMMUNITY_COUNTRY_CODES[communityId];
+  if (!Object.prototype.hasOwnProperty.call(COMMUNITY_FLAGS, communityId)) {
+    const wiki = WIKI_COMMUNITY_COUNTRY_CODES[communityId];
+    if (wiki) return wiki;
+  }
+  return countryCodeFromFlagEmoji(
+    (Object.prototype.hasOwnProperty.call(COMMUNITY_FLAGS, communityId)
+      ? COMMUNITY_FLAGS[communityId]
+      : undefined) ??
+      WIKI_COMMUNITY_FLAGS[communityId] ??
+      flagEmoji,
+  );
 }
 
 /** Up to two flags for restaurant / place labels. */
