@@ -10,10 +10,13 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.hanchi.app",
+      "buildNumber": "1",
       "icon": "./assets/expo.icon",
       "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
         "NSLocationWhenInUseUsageDescription": "Hanchi uses your location to center the map on you and show nearby communities and restaurants.",
-        "NSPhotoLibraryUsageDescription": "Hanchi uses your photos for Moments and your profile picture."
+        "NSPhotoLibraryUsageDescription": "Hanchi uses your photos for Moments and your profile picture.",
+        "NSPhotoLibraryAddUsageDescription": "Hanchi saves photos you add to Moments and your profile."
       }
     },
     "android": {
@@ -25,7 +28,11 @@
       },
       "package": "com.hanchi.app",
       "predictiveBackGestureEnabled": false,
-      "permissions": ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION"]
+      "permissions": [
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "favicon": "./assets/images/favicon.png"
@@ -50,7 +57,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow Hanchi to use your photos for Moments and your profile."
+          "photosPermission": "Allow Hanchi to use your photos for Moments and your profile.",
+          "cameraPermission": "Allow Hanchi to take a photo for Moments and your profile."
         }
       ],
       "expo-secure-store",
@@ -60,6 +68,12 @@
     ],
     "experiments": {
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "3b84205b-93e2-41ad-91b7-a01d53281638"
+      }
+    },
+    "owner": "dmduffis"
   }
 }
