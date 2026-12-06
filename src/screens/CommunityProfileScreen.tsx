@@ -28,15 +28,20 @@ import {
   IconButton,
   ListRow,
   PassportStampButton,
+  PhotoPlaceholder,
   PriceRatingRow,
+  PrimaryButton,
+  ScrollEdge,
   SkeletonDetail,
+  useScrolledEdge,
 } from "../components";
+import { getAffinityLabels } from "../data/cultureFilters";
 import {
   primaryEthnicityCountryCode,
   primaryEthnicityEmoji,
 } from "../data/ethnicityFlags";
 import { getInsidersForCommunity } from "../data/mockCommunities";
-import { IconArrowLeft, IconArrowsMaximize } from "../icons";
+import { IconArrowLeft, IconArrowsMaximize, IconMap } from "../icons";
 import { displayDescription, displayNeighborhood } from "../lib/communityCopy";
 import { toUserFacingError } from "../lib/userFacingError";
 import type { RootStackParamList } from "../navigation/types";
@@ -45,6 +50,8 @@ import type { CommunityProfileTab } from "../types";
 
 const TABS: CommunityProfileTab[] = ["About", "Food", "Insiders"];
 
+const STORY_TEASER_CHARS = 160;
+
 function ethnicityLabel(id: string): string {
   return id
     .split("_")
@@ -52,20 +59,36 @@ function ethnicityLabel(id: string): string {
     .join(" ");
 }
 
+function teaserDescription(text: string): {
+  teaser: string;
+  truncated: boolean;
+} {
+  const trimmed = text.trim();
+  if (trimmed.length <= STORY_TEASER_CHARS) {
+    return { teaser: trimmed, truncated: false };
+  }
+  const slice = trimmed.slice(0, STORY_TEASER_CHARS);
+  const lastSpace = slice.lastIndexOf(" ");
+  const cut = lastSpace > 80 ? slice.slice(0, lastSpace) : slice;
+  return { teaser: cut.trimEnd(), truncated: true };
+}
+
 export function CommunityProfileScreen() {
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<RouteProp<RootStackParamList, "CommunityProfile">>();
   const communityId = route.params.communityId;
+  const { scrolled, onScroll, scrollEventThrottle } = useScrolledEdge();
 
   const [tab, setTab] = useState<CommunityProfileTab>(
-    route.params.initialTab ?? "Food",
+    route.params.initialTab ?? "About",
   );
   const [detail, setDetail] = useState<ApiCommunityDetail | null>(null);
   const [dishes, setDishes] = useState<ApiDish[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [ethnicityFilter, setEthnicityFilter] = useState<string | null>(null);
+  const [storyOpen, setStoryOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -73,6 +96,7 @@ export function CommunityProfileScreen() {
       setLoading(true);
       setError(null);
       setEthnicityFilter(null);
+      setStoryOpen(false);
       try {
         const [community, communityDishes] = await Promise.all([
           fetchCommunity(communityId),
@@ -128,6 +152,42 @@ export function CommunityProfileScreen() {
     return pois.filter((p) => (p.ethnicities ?? []).includes(ethnicityFilter));
   }, [pois, ethnicityFilter]);
 
+  const aboutTags = useMemo(() => {
+    if (!community) return [];
+    const cultures = getAffinityLabels(community)
+      .map((label) => label.trim())
+      .filter((label) => label && label.toLowerCase() !== "all")
+      .slice(0, 2);
+    const tags =
+      cultures.length > 0
+        ? cultures
+        : ethnicityOptions[0]
+          ? [ethnicityLabel(ethnicityOptions[0])]
+          : [];
+    if (!tags.some((tag) => tag.toLowerCase() === "food & culture")) {
+      tags.push("Food & culture");
+    }
+    return tags;
+  }, [community, ethnicityOptions]);
+
+  const dishesToTry = useMemo(() => {
+    const ranked = [...dishes].sort((a, b) => {
+      const aHasImage = a.imageUrl ? 1 : 0;
+      const bHasImage = b.imageUrl ? 1 : 0;
+      return bHasImage - aHasImage;
+    });
+    const seen = new Set<string>();
+    const picked: ApiDish[] = [];
+    for (const dish of ranked) {
+      const key = dish.name.trim().toLowerCase();
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      picked.push(dish);
+      if (picked.length === 2) break;
+    }
+    return picked;
+  }, [dishes]);
+
   const mapCentroid = useMemo(() => {
     if (!community) return null;
     if (
@@ -164,6 +224,52 @@ export function CommunityProfileScreen() {
     );
   }
 
+  const about = displayDescription(community.description);
+  const { teaser, truncated } = teaserDescription(about);
+  const pullQuote = community.pullQuote.trim();
+  const canExpandStory = truncated || Boolean(pullQuote);
+  const aboutShown = !about
+    ? ""
+    : storyOpen || !truncated
+      ? about
+      : `${teaser}…`;
+  const showKnow = Boolean(about) || Boolean(pullQuote);
+  const showTry = dishesToTry.length > 0;
+  const canExploreMap =
+    visiblePois.some((p) => pointToLatLng(p.location) != null) ||
+    mapCentroid != null;
+
+  const openOnMap = () => {
+    const restaurantCoords = visiblePois
+      .map((p) => pointToLatLng(p.location))
+      .filter(
+        (c): c is { latitude: number; longitude: number } => c != null,
+      );
+    const center = mapCentroid ??
+      restaurantCoords[0] ?? {
+        latitude: community.latitude,
+        longitude: community.longitude,
+      };
+    if (
+      !Number.isFinite(center.latitude) ||
+      !Number.isFinite(center.longitude)
+    ) {
+      return;
+    }
+    navigation.navigate("MainTabs", {
+      screen: "Map",
+      params: {
+        expandRestaurants: {
+          communityId: community.id,
+          communityName: community.name,
+          latitude: center.latitude,
+          longitude: center.longitude,
+          restaurantCoords,
+        },
+      },
+    });
+  };
+
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <View style={styles.nav}>
@@ -181,9 +287,12 @@ export function CommunityProfileScreen() {
         </View>
       </View>
 
+      <ScrollEdge visible={scrolled} />
       <ScrollView
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
+        onScroll={onScroll}
+        scrollEventThrottle={scrollEventThrottle}
       >
         {community.imageUrl ? (
           <View style={styles.hero}>
@@ -209,6 +318,15 @@ export function CommunityProfileScreen() {
               )}
             </Text>
           ) : null}
+          {aboutTags.length > 0 ? (
+            <View style={styles.tagRow}>
+              {aboutTags.map((tag) => (
+                <View key={tag} style={styles.tag}>
+                  <Text style={styles.tagLabel}>{tag}</Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
         </View>
 
         <View style={styles.tabBar}>
@@ -229,12 +347,96 @@ export function CommunityProfileScreen() {
 
         {tab === "About" && (
           <View style={styles.tabContent}>
-            {displayDescription(community.description) ? (
+            {showKnow ? (
+              <View>
+                <Text style={styles.aboutHeading}>
+                  Get to know {community.name}
+                </Text>
+                {aboutShown ? (
+                  <Text style={styles.body}>{aboutShown}</Text>
+                ) : null}
+                {canExpandStory && !storyOpen ? (
+                  <Pressable
+                    onPress={() => setStoryOpen(true)}
+                    hitSlop={8}
+                    style={styles.storyLink}
+                    accessibilityRole="button"
+                    accessibilityLabel="Read the neighborhood story"
+                  >
+                    <Text style={styles.storyLinkText}>
+                      Read the neighborhood story
+                    </Text>
+                  </Pressable>
+                ) : null}
+                {storyOpen && pullQuote ? (
+                  <View style={styles.quote}>
+                    <Text style={styles.quoteText}>“{pullQuote}”</Text>
+                    {community.pullQuoteAuthor ? (
+                      <Text style={styles.quoteAuthor}>
+                        {community.pullQuoteAuthor}
+                      </Text>
+                    ) : null}
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
+
+            {showTry ? (
+              <View>
+                {showKnow ? <View style={styles.sectionRule} /> : null}
+                <Text style={styles.aboutHeading}>What to try</Text>
+                <View style={styles.tryRow}>
+                  {dishesToTry.map((dish) => (
+                    <Pressable
+                      key={dish.id}
+                      style={[
+                        styles.tryCard,
+                        dishesToTry.length === 1 && styles.tryCardSingle,
+                      ]}
+                      onPress={() =>
+                        navigation.navigate("RestaurantDetail", {
+                          restaurantId: dish.poiId,
+                        })
+                      }
+                      accessibilityRole="button"
+                      accessibilityLabel={dish.name}
+                    >
+                      <View style={styles.tryImageWrap}>
+                        {dish.imageUrl ? (
+                          <Image
+                            source={{ uri: dish.imageUrl }}
+                            style={styles.tryImage}
+                            resizeMode="cover"
+                          />
+                        ) : (
+                          <PhotoPlaceholder
+                            height={132}
+                            style={styles.tryImage}
+                          />
+                        )}
+                      </View>
+                      <Text style={styles.tryCaption} numberOfLines={2}>
+                        {dish.name}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            ) : null}
+
+            {canExploreMap ? (
+              <PrimaryButton
+                label="Explore on map"
+                icon={<IconMap size={18} color={colors.white} />}
+                onPress={openOnMap}
+                style={styles.mapCta}
+              />
+            ) : null}
+
+            {!showKnow && !showTry && !canExploreMap ? (
               <Text style={styles.body}>
-                {displayDescription(community.description)}
+                No story for this neighborhood yet.
               </Text>
-            ) : community.heritage ? (
-              <Text style={styles.body}>{community.heritage}</Text>
             ) : null}
           </View>
         )}
@@ -255,37 +457,7 @@ export function CommunityProfileScreen() {
                 />
                 <Pressable
                   style={styles.expandBtn}
-                  onPress={() => {
-                    const restaurantCoords = visiblePois
-                      .map((p) => pointToLatLng(p.location))
-                      .filter(
-                        (c): c is { latitude: number; longitude: number } =>
-                          c != null,
-                      );
-                    const center = mapCentroid ??
-                      restaurantCoords[0] ?? {
-                        latitude: community.latitude,
-                        longitude: community.longitude,
-                      };
-                    if (
-                      !Number.isFinite(center.latitude) ||
-                      !Number.isFinite(center.longitude)
-                    ) {
-                      return;
-                    }
-                    navigation.navigate("MainTabs", {
-                      screen: "Map",
-                      params: {
-                        expandRestaurants: {
-                          communityId: community.id,
-                          communityName: community.name,
-                          latitude: center.latitude,
-                          longitude: center.longitude,
-                          restaurantCoords,
-                        },
-                      },
-                    });
-                  }}
+                  onPress={openOnMap}
                   hitSlop={8}
                   accessibilityRole="button"
                   accessibilityLabel="Show restaurants on map"
@@ -567,7 +739,7 @@ const styles = StyleSheet.create({
     fontFamily: typography.display,
     fontSize: 18,
     color: colors.ink,
-    marginBottom: 6,
+    marginBottom: 8,
   },
   body: {
     fontFamily: typography.body,
@@ -605,12 +777,6 @@ const styles = StyleSheet.create({
     fontFamily: typography.bodyMedium,
     fontSize: 14,
     color: colors.forest,
-  },
-  sectionTitle: {
-    fontFamily: typography.display,
-    fontSize: 18,
-    color: colors.ink,
-    marginBottom: 8,
   },
   chipRow: {
     gap: 8,
@@ -653,5 +819,75 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: colors.gray,
     marginTop: 10,
+  },
+  tagRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    marginTop: 12,
+  },
+  tag: {
+    backgroundColor: colors.tertiary,
+    borderRadius: radii.full,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  tagLabel: {
+    fontFamily: typography.bodyMedium,
+    fontSize: 13,
+    color: colors.ink,
+  },
+  sectionRule: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: colors.border,
+    marginVertical: 20,
+  },
+  aboutHeading: {
+    fontFamily: typography.display,
+    fontSize: 20,
+    lineHeight: 26,
+    color: colors.ink,
+    marginBottom: 8,
+  },
+  storyLink: {
+    marginTop: 12,
+    alignSelf: "flex-start",
+  },
+  storyLinkText: {
+    fontFamily: typography.bodySemibold,
+    fontSize: 15,
+    color: colors.ink,
+  },
+  tryRow: {
+    flexDirection: "row",
+    gap: 12,
+  },
+  tryCard: {
+    flex: 1,
+  },
+  tryCardSingle: {
+    flexGrow: 0,
+    flexBasis: "48%",
+    maxWidth: "48%",
+  },
+  tryImageWrap: {
+    height: 132,
+    borderRadius: radii.lg,
+    overflow: "hidden",
+    backgroundColor: colors.tertiary,
+  },
+  tryImage: {
+    width: "100%",
+    height: "100%",
+  },
+  tryCaption: {
+    fontFamily: typography.bodyMedium,
+    fontSize: 14,
+    lineHeight: 18,
+    color: colors.ink,
+    marginTop: 8,
+  },
+  mapCta: {
+    marginTop: 22,
   },
 });

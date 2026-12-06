@@ -77,6 +77,7 @@ export const IconChevronRight = ion("chevron-forward-outline");
 export const IconChevronUp = ion("chevron-up-outline");
 export const IconClock = ion("time-outline");
 export const IconCoffee = ion("cafe-outline");
+export const IconDish = ion("fast-food-outline");
 export const IconCompass = ion("compass-outline");
 export const IconFire = ion("flame-outline");
 export const IconGlobe = ion("globe-outline");

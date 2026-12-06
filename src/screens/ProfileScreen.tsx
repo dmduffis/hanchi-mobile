@@ -6,7 +6,6 @@ import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
-  Image,
   Modal,
   Pressable,
   ScrollView,
@@ -28,7 +27,10 @@ import {
   HeaderIconButton,
   PrimaryButton,
   ScreenOverlay,
+  ScrollEdge,
   Stamp,
+  useScrolledEdge,
+  UserAvatar,
 } from "../components";
 import { AchievementBadgeTile } from "../components/AchievementBadgeTile";
 import { METRO_PRESETS } from "../data/mapDefaults";
@@ -88,6 +90,7 @@ type ProfileLowerTab = "passport" | "moments";
 
 export function ProfileScreen() {
   const navigation = useNavigation<ProfileNav>();
+  const { scrolled, onScroll, scrollEventThrottle } = useScrolledEdge();
   const { signOut, profile, refreshProfile } = useAuth();
   const [stampList, setStampList] = useState<ApiStamp[]>([]);
   const [journal, setJournal] = useState<ApiJournalEntry[]>([]);
@@ -250,7 +253,6 @@ export function ProfileScreen() {
   };
 
   const displayName = user?.displayName ?? profile?.displayName ?? "Explorer";
-  const initial = displayName.charAt(0).toUpperCase();
   const avatarUrl = user?.avatarUrl ?? profile?.avatarUrl ?? null;
   const cultures = user?.cultures ?? profile?.cultures ?? [];
   const stampCards = stampList.map((s) => stampToCard(s));
@@ -386,10 +388,13 @@ export function ProfileScreen() {
             <View style={styles.settingsBtn} />
           )}
         </View>
+        <ScrollEdge visible={scrolled} />
         <ScrollView
           contentContainerStyle={styles.scroll}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
+          onScroll={onScroll}
+          scrollEventThrottle={scrollEventThrottle}
         >
           {/* Header */}
           <View style={styles.headerRow}>
@@ -402,13 +407,12 @@ export function ProfileScreen() {
                 isOwnProfile ? "Change profile photo" : undefined
               }
             >
-              {avatarUrl ? (
-                <Image source={{ uri: avatarUrl }} style={styles.avatarImage} />
-              ) : (
-                <View style={styles.avatar}>
-                  <Text style={styles.avatarText}>{initial}</Text>
-                </View>
-              )}
+              <UserAvatar
+                size={88}
+                uri={avatarUrl}
+                name={displayName}
+                backgroundColor={colors.forest}
+              />
               {avatarBusy ? (
                 <View style={styles.avatarBusy}>
                   <ActivityIndicator color={colors.white} />
@@ -1018,9 +1022,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "flex-end",
     paddingHorizontal: 20,
-    marginTop: 2,
-    marginBottom: 8,
+    marginTop: 8,
+    marginBottom: 12,
     gap: 8,
+    minHeight: 40,
     zIndex: 2,
   },
   previewBanner: {
@@ -1056,31 +1061,12 @@ const styles = StyleSheet.create({
     width: 88,
     height: 88,
   },
-  avatar: {
-    width: 88,
-    height: 88,
-    borderRadius: 44,
-    backgroundColor: colors.forest,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarImage: {
-    width: 88,
-    height: 88,
-    borderRadius: 44,
-    backgroundColor: colors.surface,
-  },
   avatarBusy: {
     ...StyleSheet.absoluteFill,
     borderRadius: 44,
     backgroundColor: "rgba(0,0,0,0.35)",
     alignItems: "center",
     justifyContent: "center",
-  },
-  avatarText: {
-    fontFamily: typography.bodySemibold,
-    color: colors.white,
-    fontSize: 32,
   },
   headerMeta: {
     flex: 1,

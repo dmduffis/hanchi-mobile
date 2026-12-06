@@ -256,6 +256,29 @@ export function CommunityDetailSheet({
         <View style={styles.grabber} />
       </View>
       <View style={styles.header}>
+        <View style={styles.headerToolbar}>
+          {community ? (
+            <View style={styles.headerActions}>
+              <FavoriteHeart
+                type="community"
+                targetId={community.id}
+                size={20}
+              />
+              <PassportStampButton
+                communityId={community.id}
+                size={20}
+                compact
+              />
+            </View>
+          ) : null}
+          <IconButton
+            style={styles.closeBtn}
+            onPress={dismiss}
+            accessibilityLabel="Close community details"
+          >
+            <IconX size={16} color={colors.ink} />
+          </IconButton>
+        </View>
         <View style={styles.headerText}>
           {community ? (
             <>
@@ -272,19 +295,6 @@ export function CommunityDetailSheet({
             <Text style={styles.title}>Community</Text>
           )}
         </View>
-        {community ? (
-          <View style={styles.headerActions}>
-            <FavoriteHeart type="community" targetId={community.id} size={20} />
-            <PassportStampButton communityId={community.id} size={20} compact />
-          </View>
-        ) : null}
-        <IconButton
-          style={styles.closeBtn}
-          onPress={dismiss}
-          accessibilityLabel="Close community details"
-        >
-          <IconX size={16} color={colors.ink} />
-        </IconButton>
       </View>
 
       {loading ? (
@@ -451,14 +461,17 @@ const styles = StyleSheet.create({
     backgroundColor: colors.border,
   },
   header: {
-    flexDirection: "row",
-    alignItems: "flex-start",
     paddingHorizontal: 20,
-    gap: 8,
     marginBottom: 16,
   },
+  headerToolbar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: 8,
+  },
   headerText: {
-    flex: 1,
+    marginTop: 12,
     paddingBottom: 4,
   },
   headerActions: {

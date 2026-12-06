@@ -10,7 +10,14 @@ import {
   toggleFavorite,
   type ApiFavorite,
 } from "../api/favorites";
-import { Chip, FavoriteThumb, ListRow, SkeletonListRows } from "../components";
+import {
+  Chip,
+  FavoriteThumb,
+  ListRow,
+  ScrollEdge,
+  SkeletonListRows,
+  useScrolledEdge,
+} from "../components";
 import {
   getCommunityCountryCode,
   getCommunityFlag,
@@ -41,6 +48,7 @@ function formatSavedAt(iso?: string): string {
 export function FavoritesScreen() {
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const { scrolled, onScroll, scrollEventThrottle } = useScrolledEdge();
   const [filter, setFilter] = useState<Filter>("all");
   const [items, setItems] = useState<ApiFavorite[]>([]);
   const [loading, setLoading] = useState(true);
@@ -212,6 +220,8 @@ export function FavoritesScreen() {
         />
       </View>
 
+      <ScrollEdge visible={scrolled} />
+
       {loading ? (
         <View style={styles.list}>
           <SkeletonListRows count={7} />
@@ -223,6 +233,8 @@ export function FavoritesScreen() {
           renderItem={renderItem}
           contentContainerStyle={styles.list}
           showsVerticalScrollIndicator={false}
+          onScroll={onScroll}
+          scrollEventThrottle={scrollEventThrottle}
           ListEmptyComponent={
             <View style={styles.emptyWrap}>
               <IconHeart size={36} color={colors.grayLight} />
