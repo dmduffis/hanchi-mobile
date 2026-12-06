@@ -4,6 +4,7 @@ import CircleCountryFlag, {
 } from "react-native-circle-flags/country";
 import { StyleSheet, Text, View } from "react-native";
 
+import { countryCodeFromFlagEmoji } from "../data/worldCountries";
 import { colors } from "../theme";
 
 const VALID_CODES = new Set<string>(COUNTRY_CODES);
@@ -32,9 +33,12 @@ export function CircularFlag({
   elevated = false,
   bare = false,
 }: CircularFlagProps) {
-  const code = countryCode?.toLowerCase();
-  const resolvedCode =
-    code && VALID_CODES.has(code) ? (code as CountryCode) : null;
+  const fromProp = countryCode?.toLowerCase();
+  const fromEmoji = countryCodeFromFlagEmoji(flag)?.toLowerCase();
+  const code =
+    (fromProp && VALID_CODES.has(fromProp) ? fromProp : null) ??
+    (fromEmoji && VALID_CODES.has(fromEmoji) ? fromEmoji : null);
+  const resolvedCode = code ? (code as CountryCode) : null;
   const fontSize = Math.round(size * 0.55);
 
   const emoji = flag?.trim() ?? "";

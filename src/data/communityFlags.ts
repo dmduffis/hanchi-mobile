@@ -2,6 +2,7 @@ import {
   WIKI_COMMUNITY_COUNTRY_CODES,
   WIKI_COMMUNITY_FLAGS,
 } from "./generated/wikipediaCommunityMeta";
+import { countryCodeFromFlagEmoji } from "./worldCountries";
 
 /** One primary flag per enclave pin — multi-group affinities show as chips on cards. */
 export const COMMUNITY_FLAGS: Record<string, string> = {
@@ -151,6 +152,26 @@ export const COMMUNITY_FLAGS: Record<string, string> = {
   "district-del-sol-stpaul": "🇲🇽",
   "central-ave-minneapolis": "🇲🇽",
   "brooklyn-park-minneapolis": "🇱🇦",
+  "chinatown-philadelphia-pennsylvania": "🇨🇳",
+  "italian-market-philadelphia": "🇮🇹",
+  "south-philly-mexican": "🇲🇽",
+  "cambodia-town-philadelphia-pennsylvania": "🇰🇭",
+  "el-centro-de-oro-philadelphia": "🇵🇷",
+  "upper-darby-philly": "🇰🇷",
+  "feltonville-philadelphia-pennsylvania": "🇵🇸",
+  "northeast-philly-russian": "🇷🇺",
+  "west-philly-african": "🇬🇭",
+  "bloomfield-pittsburgh": "🇮🇹",
+  "beechview-pittsburgh": "🇲🇽",
+  "allentown-pennsylvania": "🇵🇷",
+  "reading-pennsylvania": "🇲🇽",
+  "little-saigon-charlotte": "🇻🇳",
+  "east-charlotte-latino": "🇲🇽",
+  "university-city-charlotte": "🇮🇳",
+  "morrisville-north-carolina": "🇮🇳",
+  "capital-blvd-raleigh": "🇲🇽",
+  "durham-latino": "🇲🇽",
+  "marion-hickory-morganton-north-carolina": "🇱🇦",
 };
 
 /**
@@ -300,6 +321,26 @@ export const COMMUNITY_COUNTRY_CODES: Record<string, string> = {
   "district-del-sol-stpaul": "mx",
   "central-ave-minneapolis": "mx",
   "brooklyn-park-minneapolis": "la",
+  "chinatown-philadelphia-pennsylvania": "cn",
+  "italian-market-philadelphia": "it",
+  "south-philly-mexican": "mx",
+  "cambodia-town-philadelphia-pennsylvania": "kh",
+  "el-centro-de-oro-philadelphia": "pr",
+  "upper-darby-philly": "kr",
+  "feltonville-philadelphia-pennsylvania": "ps",
+  "northeast-philly-russian": "ru",
+  "west-philly-african": "gh",
+  "bloomfield-pittsburgh": "it",
+  "beechview-pittsburgh": "mx",
+  "allentown-pennsylvania": "pr",
+  "reading-pennsylvania": "mx",
+  "little-saigon-charlotte": "vn",
+  "east-charlotte-latino": "mx",
+  "university-city-charlotte": "in",
+  "morrisville-north-carolina": "in",
+  "capital-blvd-raleigh": "mx",
+  "durham-latino": "mx",
+  "marion-hickory-morganton-north-carolina": "la",
 };
 
 /**
@@ -440,6 +481,26 @@ const COMMUNITY_FLAGS_PAIR: Record<string, [string] | [string, string]> = {
   "district-del-sol-stpaul": ["🇲🇽"],
   "central-ave-minneapolis": ["🇲🇽"],
   "brooklyn-park-minneapolis": ["🇱🇦", "🇻🇳"],
+  "chinatown-philadelphia-pennsylvania": ["🇨🇳"],
+  "italian-market-philadelphia": ["🇮🇹"],
+  "south-philly-mexican": ["🇲🇽"],
+  "cambodia-town-philadelphia-pennsylvania": ["🇰🇭"],
+  "el-centro-de-oro-philadelphia": ["🇵🇷"],
+  "upper-darby-philly": ["🇰🇷", "🇻🇳"],
+  "feltonville-philadelphia-pennsylvania": ["🇵🇸"],
+  "northeast-philly-russian": ["🇷🇺", "🇺🇦"],
+  "west-philly-african": ["🇬🇭", "🇳🇬"],
+  "bloomfield-pittsburgh": ["🇮🇹"],
+  "beechview-pittsburgh": ["🇲🇽"],
+  "allentown-pennsylvania": ["🇵🇷", "🇩🇴"],
+  "reading-pennsylvania": ["🇲🇽"],
+  "little-saigon-charlotte": ["🇻🇳"],
+  "east-charlotte-latino": ["🇲🇽", "🇸🇻"],
+  "university-city-charlotte": ["🇮🇳"],
+  "morrisville-north-carolina": ["🇮🇳"],
+  "capital-blvd-raleigh": ["🇲🇽"],
+  "durham-latino": ["🇲🇽"],
+  "marion-hickory-morganton-north-carolina": ["🇱🇦"],
 };
 
 export function getCommunityFlag(communityId: string, fallback = "🏳️"): string {
@@ -451,15 +512,29 @@ export function getCommunityFlag(communityId: string, fallback = "🏳️"): str
 
 export function getCommunityCountryCode(
   communityId: string,
+  flagEmoji?: string | null,
 ): string | undefined {
   if (Object.prototype.hasOwnProperty.call(COMMUNITY_COUNTRY_CODES, communityId)) {
     return COMMUNITY_COUNTRY_CODES[communityId];
   }
-  // Curated emoji pin without an ISO code — don't fall back to a wrong wiki nation.
-  if (Object.prototype.hasOwnProperty.call(COMMUNITY_FLAGS, communityId)) {
+  // Curated empty string = plain pin (no nation / religious glyph).
+  if (
+    Object.prototype.hasOwnProperty.call(COMMUNITY_FLAGS, communityId) &&
+    !COMMUNITY_FLAGS[communityId]
+  ) {
     return undefined;
   }
-  return WIKI_COMMUNITY_COUNTRY_CODES[communityId];
+  if (!Object.prototype.hasOwnProperty.call(COMMUNITY_FLAGS, communityId)) {
+    const wiki = WIKI_COMMUNITY_COUNTRY_CODES[communityId];
+    if (wiki) return wiki;
+  }
+  return countryCodeFromFlagEmoji(
+    (Object.prototype.hasOwnProperty.call(COMMUNITY_FLAGS, communityId)
+      ? COMMUNITY_FLAGS[communityId]
+      : undefined) ??
+      WIKI_COMMUNITY_FLAGS[communityId] ??
+      flagEmoji,
+  );
 }
 
 /** Up to two flags for restaurant / place labels. */

@@ -505,7 +505,7 @@ function FlagMarker({
 }) {
   const [tracksViewChanges, setTracksViewChanges] = useState(true);
   const flag = getCommunityFlag(community.id, community.emoji);
-  const countryCode = getCommunityCountryCode(community.id);
+  const countryCode = getCommunityCountryCode(community.id, flag);
 
   useEffect(() => {
     setTracksViewChanges(true);

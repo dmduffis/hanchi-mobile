@@ -274,3 +274,37 @@ export function countryFlagEmoji(code: string): string {
     ...[...c.toUpperCase()].map((ch) => 127397 + ch.charCodeAt(0)),
   );
 }
+
+const RI_A = 0x1f1e6;
+const RI_Z = 0x1f1ff;
+const BLACK_FLAG = 0x1f3f4;
+
+/**
+ * Inverse of countryFlagEmoji: 🇰🇷 → "kr".
+ * Also maps England/Scotland/Wales tag-flag sequences to "gb".
+ */
+export function countryCodeFromFlagEmoji(
+  flag: string | null | undefined,
+): string | undefined {
+  if (!flag) return undefined;
+  const cps: number[] = [];
+  for (const ch of flag.trim()) {
+    const cp = ch.codePointAt(0);
+    if (cp == null || cp === 0xfe0f || cp === 0x200d) continue;
+    cps.push(cp);
+  }
+  if (
+    cps.length >= 2 &&
+    cps[0] >= RI_A &&
+    cps[0] <= RI_Z &&
+    cps[1] >= RI_A &&
+    cps[1] <= RI_Z
+  ) {
+    const a = String.fromCharCode(65 + (cps[0] - RI_A));
+    const b = String.fromCharCode(65 + (cps[1] - RI_A));
+    return `${a}${b}`.toLowerCase();
+  }
+  // 🏴󠁧󠁢󠁥󠁮󠁧󠁿 🏴󠁧󠁢󠁳󠁣󠁴󠁿 🏴󠁧󠁢󠁷󠁬󠁳󠁿
+  if (cps[0] === BLACK_FLAG) return "gb";
+  return undefined;
+}
